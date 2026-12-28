@@ -2,26 +2,6 @@ const key="baseballLabV2";let state={wallet:0,cards:[],selected:null};try{Object
 function values(c){return (c.baseStats||[0,0,0,0]).map((v,i)=>v+(c.bonus||0)+(c.stats?.[i]||0))}
 function roster(){v.innerHTML='<div class="panel"><h2>보유 선수 · '+state.cards.length+'장</h2><p>카드를 선택하면 훈련할 수 있습니다.</p>'+'<div class="roster-grid">'+state.cards.map(c=>{const st=values(c);return '<button data-card="'+esc(c.id)+'">'+renderPlayerCard(c)+'</button>'}).join('')+'</div>'+(state.cards.length?'':'<p>상점에서 선수를 지급받으세요.</p>')+'</div>';v.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{state.selected=b.dataset.card;save();train()})}
 function train(){const c=state.cards.find(c=>c.id===state.selected);if(!c){v.innerHTML='<div class="panel"><h2>훈련소</h2><p>선수단에서 카드를 선택하세요.</p></div>';return}c.stats??=[0,0,0,0];c.points??=0;const render=()=>{const st=values(c);v.innerHTML='<div class="panel"><h2>'+esc(c.year)+' '+esc(c.name)+'</h2><p>'+esc(c.grade)+' · OVR '+(st.reduce((a,b)=>a+b,0)/4).toFixed(1)+'</p><p>개인 훈련 포인트 '+c.points+'P</p><p>테스트 훈련: 개인 5P 소모, 선택 능력치 +1</p><button id="grantTraining">테스트 훈련 포인트 +5P</button>'+statNames.map((n,i)=>'<p>'+n+' '+st[i]+' <button data-stat="'+i+'" '+(c.points<5?'disabled':'')+'>훈련 +1</button></p>').join('')+'<button id="backRoster">선수단</button></div>';document.getElementById('grantTraining').onclick=()=>{c.points+=5;save();render()};v.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{if(c.points<5)return;c.points-=5;c.stats[Number(b.dataset.stat)]++;save();render()});document.getElementById('backRoster').onclick=roster};render()}
-let batterPoolPromise;
-function parseCardCSV(text){
- const rows=[];let row=[],cell='',quoted=false;
- text=text.replace(/^\uFEFF/,'');
- for(let i=0;i<text.length;i++){
- const ch=text[i];
- if(ch==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
- else if(ch===','&&!quoted){row.push(cell);cell='';}
- else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell='';}
- else cell+=ch;
- }
- if(cell||row.length){row.push(cell);rows.push(row);}
- const headers=rows.shift()||[];
- return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]||''])))
- .filter(r=>r['선수ID']&&r['카드 ID']&&r['이름']&&r['등급']&&!r['계획'].trim())
- .map(r=>({cardId:r['카드 ID'],playerId:r['선수ID'],name:r['이름'],year:r['연도'],team:r['팀'],type:r['종류'],position:r['포지션'],hand:r['투타'],number:r['번호'],grade:r['등급'],baseStats:['파워','정확','선구','인내'].map(k=>Number(r[k]))}));
-}
-function loadBatterPool(){
- return batterPoolPromise??=fetch('./data/batters.csv').then(r=>{if(!r.ok)throw Error('CSV HTTP '+r.status);return r.text();}).then(parseCardCSV);
-}
 async function shop(){
  v.innerHTML='<div class="panel"><h2>선수팩</h2><p>공통 선수 데이터 불러오는 중…</p></div>';
  let pool;try{pool=await loadBatterPool();}catch(e){batterPoolPromise=null;v.innerHTML='<div class="panel"><h2>선수 데이터 로드 실패</h2><p>새로고침 후 다시 시도하세요.</p></div>';return;}
