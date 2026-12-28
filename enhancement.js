@@ -70,7 +70,7 @@ function enhancementKind(c){
 }
 function canDowngrade(c){
   const level=enhancementLevel(c),kind=enhancementKind(c),immune=enhancementDowngradeImmune[kind]??10;
-  return level>=5&&level>=immune;
+  return level>=5&&level>immune;
 }
 function downgradeRateFor(c){
   // The only numeric downgrade rate established so far is approximately 50% at +9 -> +10.
