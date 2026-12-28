@@ -19,22 +19,24 @@ function loadBatterPool(){
  return batterPoolPromise??=fetch('./data/batters.csv').then(r=>{if(!r.ok)throw Error('CSV HTTP '+r.status);return r.text();}).then(parseCardCSV);
 }
 async function shop(){
- v.innerHTML='<div class="panel"><h2>카드 뽑기</h2><p>선수 데이터 불러오는 중…</p></div>';
+ v.innerHTML='<div class="panel"><h2>선수팩</h2><p>공통 선수 데이터 불러오는 중…</p></div>';
  let pool;try{pool=await loadBatterPool();}catch(e){batterPoolPromise=null;v.innerHTML='<div class="panel"><h2>선수 데이터 로드 실패</h2><p>새로고침 후 다시 시도하세요.</p></div>';return;}
-
- const render=(results=[])=>{
- v.innerHTML=`<div class="panel"><h2>카드 뽑기 (테스트)</h2><p>등록된 카드 ${pool.length}종 · 종류별 동일 확률</p><p>1회 5P / 10회 50P</p><button id="draw1" ${!pool.length||state.wallet<5?'disabled':''}>1회 뽑기 · 5P</button><button id="draw10" ${!pool.length||state.wallet<50?'disabled':''}>10회 뽑기 · 50P</button><button id="testPoints">테스트 포인트 +50P</button>${pool.length?'':'<p>먼저 선수단에서 테스트 카드를 등록하세요.</p>'}<p>중복 카드 획득 가능</p></div><div class="panel"><h2>획득 결과</h2>${results.length?results.map(c=>`<p>${esc(c.year)} ${esc(c.name)} · ${esc(c.grade)}${c.bonus?' · 전 능력치 +'+c.bonus:''}</p>`).join(''):'<p>아직 뽑은 카드가 없습니다.</p>'}</div>`;
- const draw=n=>{
- if(!pool.length||state.wallet<n*5)return;
- const results=Array.from({length:n},()=>{
- const template=pool[Math.floor(Math.random()*pool.length)];
- return {id:Date.now()+'-'+Math.random(),name:template.name,year:template.year,grade:template.grade,bonus:template.grade==='시그니처'?2+Math.floor(Math.random()*2):0,points:0,level:0,stats:[0,0,0,0],cardId:template.cardId,playerId:template.playerId,team:template.team,type:template.type,position:template.position,hand:template.hand,number:template.number,baseStats:[...template.baseStats]};
- });
- state.wallet-=n*5;state.cards.push(...results);state.drawHistory=[...results.map(c=>c.id),...(state.drawHistory||[])].slice(0,100);save();render(results);
+ let pack="season",index=0,bonus=2,results=[];
+ const render=()=>{
+ const t=pool[index],signature=pack==="signature",price=signature?20:5;
+ v.innerHTML=`<div class="panel"><h2>선수팩 (테스트 선택 지급)</h2><p>공통 CSV: ${pool.length}종 · 확률 기능 미구현</p><button id="seasonPack" aria-pressed="${!signature}">일반 선수팩 · 5P</button><button id="signaturePack" aria-pressed="${signature}">시그니처 선수팩 · 20P</button><button id="testPoints">테스트 포인트 +50P</button></div><div class="panel"><h2>선수 미리보기</h2>${t?`<p>${index+1} / ${pool.length}</p><p>${esc(t.year)} ${esc(t.name)} · ${esc(t.team)} · ${esc(t.position)}</p><p>${signature?'시그니처':esc(t.grade)}</p>${signature?`<label>테스트 보너스 <select id="sigBonus"><option value="2" ${bonus===2?'selected':''}>+2</option><option value="3" ${bonus===3?'selected':''}>+3</option></select></label>`:''}${['파워','정확','선구','인내'].map((n,i)=>`<p>${n} ${t.baseStats[i]+(signature?bonus:0)}</p>`).join('')}<button id="prevCard" ${index===0?'disabled':''}>이전 선수</button><button id="nextCard" ${index===pool.length-1?'disabled':''}>다음 선수</button><button id="claimCard" ${state.wallet<price?'disabled':''}>선택 카드 지급 · ${price}P</button>`:'<p>사용 가능한 선수 데이터가 없습니다.</p>'}</div><div class="panel"><h2>획득 결과</h2>${results.length?results.map(c=>`<p>${esc(c.year)} ${esc(c.name)} · ${esc(c.grade)}${c.bonus?' · 전 능력치 +'+c.bonus:''}</p>`).join(''):'<p>아직 지급받은 카드가 없습니다.</p>'}</div>`;
+ document.getElementById('seasonPack').onclick=()=>{pack="season";render()};
+ document.getElementById('signaturePack').onclick=()=>{pack="signature";render()};
+ document.getElementById('testPoints').onclick=()=>{state.wallet+=50;save();render()};
+ if(!t)return;
+ if(signature)document.getElementById('sigBonus').onchange=e=>{bonus=Number(e.target.value);render()};
+ document.getElementById('prevCard').onclick=()=>{if(index>0){index--;render()}};
+ document.getElementById('nextCard').onclick=()=>{if(index<pool.length-1){index++;render()}};
+ document.getElementById('claimCard').onclick=()=>{
+ if(state.wallet<price)return;
+ const c={...t,id:globalThis.crypto?.randomUUID?.()??Date.now()+'-'+Math.random(),grade:signature?'시그니처':t.grade,type:signature?'시그니처':'시즌',bonus:signature?bonus:0,points:0,level:0,stats:[0,0,0,0],baseStats:[...t.baseStats]};
+ state.wallet-=price;state.cards.push(c);state.drawHistory=[c.id,...(state.drawHistory||[])].slice(0,100);results=[c];save();render();
  };
- document.getElementById('draw1').onclick=()=>draw(1);
- document.getElementById('draw10').onclick=()=>draw(10);
- document.getElementById('testPoints').onclick=()=>{state.wallet+=50;save();render(results)};
  };
  render();
 }
