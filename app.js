@@ -40,4 +40,4 @@ async function shop(){
  };
  render();
 }
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>({roster,train,shop}[b.dataset.tab])());save();roster();
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>({roster,train,shop}[b.dataset.tab])());save();if(new URLSearchParams(location.search).get('tab')==='shop'){document.querySelector('[data-tab="shop"]')?.classList.add('active');shop();}else roster();
