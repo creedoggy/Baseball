@@ -35,7 +35,7 @@ function attemptEnhancement(target,material,random=Math.random){
 }
 function enhanceView(message=''){
  const target=state.cards.find(c=>c.id===state.selected);
- const choices=state.cards.filter(c=>c!==target&&enhancementBase(target,c)!==null);
+ const choices=target?state.cards.filter(c=>c!==target&&enhancementBase(target,c)!==null):[];
  v.innerHTML='<div class="panel"><h2>카드 강화 · 시험 버전</h2><p>확정된 3성 대상 확률만 사용합니다. 하락 확률과 보호 아이템은 미확정으로 적용하지 않습니다.</p><label>강화 대상 <select id="enh-target">'+state.cards.map(c=>'<option value="'+esc(c.id)+'" '+(c===target?'selected':'')+'>'+esc(c.year)+' '+esc(c.name)+' · '+esc(c.grade)+' +'+enhancementLevel(c)+'</option>').join('')+'</select></label>'+(target?'<p>현재 강화 +'+enhancementLevel(target)+' / 10</p><p>누적 실패 보너스 +'+failureBonus(target).toFixed(3)+'%p / 최대 10%p</p><label>재료 카드 <select id="enh-material"><option value="">재료 선택</option>'+choices.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.year)+' '+esc(c.name)+' · '+esc(c.grade)+'</option>').join('')+'</select></label><p id="enh-chance">재료를 선택하세요.</p><p>하락 여부: '+(canDowngrade(target)?'하락 구간 (확률 미확정)':'하락 면역')+'</p><button id="enh-attempt" disabled>강화하기</button>':'<p>먼저 선수단에서 카드를 등록하세요.</p>')+'<p aria-live="polite">'+esc(message)+'</p></div>';
  document.getElementById('enh-target').onchange=e=>{state.selected=e.target.value;save();enhanceView()};
  if(!target)return;
