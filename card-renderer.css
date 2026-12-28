@@ -37,9 +37,9 @@
   color:#fff;
   font-family:"Roboto Condensed","Arial Narrow",sans-serif;
   font-size:clamp(8px,3.5cqw,13px);
-  font-weight:300;
+  font-weight:600;
   font-stretch:condensed;
-  letter-spacing:.035em;
+  letter-spacing:.015em;
   line-height:1;
   font-variant-numeric:tabular-nums;
   font-style:normal;
