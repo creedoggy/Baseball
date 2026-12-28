@@ -1,1 +1,5 @@
-const pages={team:['선수단','CSV와 선수 이미지 연결 예정'],game:['경기','홈런 레이스 준비 중'],shop:['상점','일반 선수팩 5P · 시그니처 선수팩 20P (확률형 기능 미구현)']};document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='shop'){location.href='training.html?tab=shop';return;}const [title,desc]=pages[b.dataset.page];document.getElementById('detail').innerHTML='<h2>'+title+'</h2><p>'+desc+'</p>'}));
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function values(c){return c.baseStats||[0,0,0,0]}
+loadBatterPool().then(pool=>{const c=pool.find(x=>x.name==="이승엽"&&x.year==="95")||pool[0];document.getElementById("lobby-card").innerHTML=c?renderPlayerCard(c):"CSV 선수 없음"}).catch(()=>{document.getElementById("lobby-card").textContent="CSV 로드 실패"});
+const pages={team:["선수단","training.html"],game:["경기","training.html?tab=derby"],shop:["상점","training.html?tab=shop"]};
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{location.href=pages[b.dataset.page][1]});
