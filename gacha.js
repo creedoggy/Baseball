@@ -53,7 +53,7 @@ function shop(){
   const shown=drawn.slice(0,revealed);
   const counts={'임팩트':0,'시그니처':0,'5성':0,'4성':0,'3성':0};
   drawn.forEach(c=>{const k=c.type==='임팩트'?'임팩트':c.type==='시그니처'?'시그니처':c.grade;counts[k]=(counts[k]||0)+1});
-  const revealMarkup = `<h3>${phase==='done'?'획득 결과':'카드 공개'}</h3><p class="gacha-progress">${revealed} / ${drawn.length}장 공개</p><div class="gacha-revealed-grid">${shown.map((c,i)=>'<div class="gacha-result-card '+rarity(c)+'" style="--reveal-delay:'+i*35+'ms"><div class="card-preview">'+renderPlayerCard(c)+'</div><b>'+esc(c.name)+'</b><small>'+esc(c.year)+' · '+esc(c.team)+' · '+esc(c.type==='시즌'?c.grade:c.type)+'</small></div>').join('')}</div>`;
+  const revealMarkup = `<h3>${phase==='done'?'획득 결과':'카드 공개'}</h3><p class="gacha-progress">${revealed} / ${drawn.length}장 공개</p><div class="gacha-revealed-grid">${shown.map((c,i)=>'<div class="gacha-result-card '+rarity(c)+'" style="--reveal-delay:'+i*35+'ms"><div class="card-preview">'+renderPlayerCard(c)+'</div><b>'+esc(c.name)+'</b><small>'+esc(c.year)+' · '+esc(c.team)+' · '+esc(c.type==='시즌'?c.grade:c.type)+'</small></div>').join('')}</div>${phase==='done'?'<div class="gacha-actions"><button id="gachaAgain" class="gacha-primary">계속 뽑기</button><button id="gachaRoster">선수단 확인</button></div>':'<div class="gacha-actions"><button id="revealNext" class="gacha-primary">다음 카드 공개</button><button id="revealAll">모두 공개</button></div>'}`;
   v.innerHTML=`
    <section class="gacha-shell">
     <div class="gacha-heading"><div><small>BASEBALL LAB · PLAYER PACK</small><h2>${signature?'시그니처':'일반'} 선수팩</h2><p>한 번의 추첨으로 선수를 획득합니다.</p></div><div class="gacha-wallet">${state.wallet} <small>P</small></div></div>
