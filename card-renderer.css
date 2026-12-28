@@ -20,3 +20,8 @@
 .pcard.season .pc-name{bottom:0;left:3%;right:3%;height:10%;min-height:0;padding:0 2% 2% 0;background:transparent;border:0;display:flex;align-items:flex-end;justify-content:flex-end;text-align:right;z-index:8;overflow:visible}
 .pcard.season .pc-name strong{font:700 9.4cqw/1.15 Arial,sans-serif;letter-spacing:-.04em;white-space:nowrap;color:#171717}
 .pcard.season .pc-level{right:4%;top:14%;color:#222}
+
+/* Explicit image paint area; keep a visible error marker for diagnosis. */
+.pcard.season img.pc-player{display:block!important;visibility:visible!important;opacity:1!important;position:absolute;left:0;top:12%;bottom:auto;width:100%;height:79%;max-width:none;object-fit:cover;object-position:center top;z-index:5}
+.pcard.season img.pc-player[data-loaded="false"]{visibility:hidden!important}
+.pcard.season.pc-image-error .pc-inner::after{content:'전경 이미지 로드 실패';position:absolute;left:5%;right:5%;bottom:12%;z-index:20;padding:3px;background:#fff;color:#b00020;font:700 10px/1.2 sans-serif;text-align:center}
