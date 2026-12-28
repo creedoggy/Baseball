@@ -25,3 +25,46 @@
 .pcard.season img.pc-player{display:block!important;visibility:visible!important;opacity:1!important;position:absolute;left:0;top:12%;bottom:auto;width:100%;height:79%;max-width:none;object-fit:cover;object-position:center top;z-index:5}
 .pcard.season img.pc-player[data-loaded="false"]{visibility:hidden!important}
 .pcard.season.pc-image-error .pc-inner::after{content:'전경 이미지 로드 실패';position:absolute;left:5%;right:5%;bottom:12%;z-index:20;padding:3px;background:#fff;color:#b00020;font:700 10px/1.2 sans-serif;text-align:center}
+
+
+/* Enhancement plate: slim, modern numerals beneath the team logo */
+.pcard.season .pc-level,
+.pcard .pc-level{
+  position:absolute;top:11.5%;right:3%;left:auto;
+  width:15%;height:5.2%;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;
+  padding:0 1%;
+  color:#fff;
+  font-family:"Roboto Condensed","Arial Narrow",sans-serif;
+  font-size:clamp(8px,3.5cqw,13px);
+  font-weight:300;
+  font-stretch:condensed;
+  letter-spacing:.035em;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+  font-style:normal;
+  text-shadow:0 1px 1px #17233388;
+  background:linear-gradient(180deg,#dfe5ec 0%,#8996a6 48%,#657487 100%);
+  border:1px solid #f5f7fa;
+  outline:1px solid #566273;
+  clip-path:polygon(7% 0,93% 0,100% 18%,100% 82%,93% 100%,7% 100%,0 82%,0 18%);
+  box-shadow:0 1px 3px #0008,inset 0 1px 1px #fff9;
+  z-index:9;
+}
+.pcard .pc-level-1,.pcard .pc-level-2,.pcard .pc-level-3,.pcard .pc-level-4,.pcard .pc-level-5{
+  background:linear-gradient(180deg,#f0f2f5 0%,#b7c1ce 48%,#788697 100%);
+  border-color:#f7f9fc;outline-color:#647184;
+}
+.pcard .pc-level-6,.pcard .pc-level-7,.pcard .pc-level-8{
+  background:linear-gradient(180deg,#9bc9f5 0%,#397fbd 48%,#205080 100%);
+  border-color:#d7edff;outline-color:#214e78;
+}
+.pcard .pc-level-9{
+  background:linear-gradient(180deg,#ff9b9b 0%,#d4474c 48%,#8c202b 100%);
+  border-color:#ffd8d8;outline-color:#81232b;
+}
+.pcard .pc-level-10{
+  background:linear-gradient(180deg,#ffd0e8 0%,#e78ab9 48%,#b94f88 100%);
+  border-color:#ffe8f3;outline-color:#a64b7b;
+  box-shadow:0 0 5px #f5a8d088,inset 0 1px 2px #fff;
+}
