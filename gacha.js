@@ -64,6 +64,7 @@ function shop(){
     <div class="gacha-odds">
      <div><b>${special}</b><strong>1%</strong></div><div><b>5성 시즌</b><strong>3%</strong></div><div><b>4성 시즌</b><strong>10%</strong></div><div><b>3성 시즌</b><strong>86%</strong></div>
     </div>
+    <p class="gacha-data-note">${signature?'현재 시그니처 카드 2종이 등록되어 있어.':'임팩트 카드 데이터가 아직 없어. 임팩트 확률에 당첨되면 포인트 차감 없이 추첨이 취소돼.'}</p>
     ${phase==='select'?`
       <div class="gacha-stage">
        <div class="gacha-pack-art"><div class="pack-mark">BASEBALL<br><b>PLAYER PACK</b></div><div class="pack-shine"></div></div>
