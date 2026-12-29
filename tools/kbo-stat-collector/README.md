@@ -20,36 +20,36 @@ IP 원본 표기는 그대로 보존하고, 계산에 쓸 실제 이닝은 IP_de
 
 Python 3.10 이상 권장.
 
-\`\`\`bash
+```bash
 python -m pip install -r requirements.txt
 python -m playwright install chromium
-\`\`\`
+```
 
 ## 실행
 
 기존 데이터 범위와 동일하게 2000~2025년을 수집하려면:
 
-\`\`\`bash
+```bash
 python scrape_kbo.py
-\`\`\`
+```
 
 특정 시즌만 시험하려면:
 
-\`\`\`bash
+```bash
 python scrape_kbo.py --start 2025 --end 2025
-\`\`\`
+```
 
 브라우저 창을 직접 보면서 실행하려면:
 
-\`\`\`bash
+```bash
 python scrape_kbo.py --start 2025 --end 2025 --headed
-\`\`\`
+```
 
 저장 위치를 바꾸려면:
 
-\`\`\`bash
+```bash
 python scrape_kbo.py --start 2000 --end 2025 --output output
-\`\`\`
+```
 
 ## 결과 파일
 
