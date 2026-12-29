@@ -99,12 +99,46 @@ def get_total_pages(html: str) -> int:
     return max(numbers, default=1)
 
 
+def wait_for_team_table(page, team_name: str, delay: float) -> str:
+    """팀 선택 후 표가 실제 해당 팀 데이터로 갱신될 때까지 기다린다."""
+    page.wait_for_selector("table.tData01", timeout=60000)
+    try:
+        page.wait_for_function(
+            """teamName => {
+                const table = document.querySelector("table.tData01");
+                if (!table) return false;
+                return [...table.querySelectorAll("tbody tr")]
+                    .some(row => row.innerText.includes(teamName));
+            }""",
+            arg=team_name,
+            timeout=max(12000, int(delay * 1000) + 8000),
+        )
+    except Exception:
+        # 팀에 해당하는 행이 나타나지 않으면 호출부에서 한 번 재시도한다.
+        pass
+    return page.content()
+
+
 def collect_team_rows(page, year: int, team_code: str, team_name: str, delay: float) -> list[dict[str, Any]]:
     page.select_option('select[name*="ddlTeam"]', team_code)
-    page.wait_for_timeout(int(delay * 1000))
-    page.wait_for_selector("table.tData01", timeout=60000)
-    html = page.content()
+    html = wait_for_team_table(page, team_name, delay)
     rows = parse_table(html, year, team_code, team_name)
+
+    # 일부 팀은 드롭다운 선택 직후 이전 표가 남아 있는 경우가 있어
+    # 시즌/팀을 다시 선택해 데이터 갱신을 한 번 더 시도한다.
+    if not rows:
+        print(f"      [재시도] {team_name} 투수/타자 표 갱신 대기", flush=True)
+        page.reload(wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_selector('select[name*="ddlSeason"]', timeout=60000)
+        page.select_option('select[name*="ddlSeason"]', str(year))
+        page.wait_for_timeout(max(1500, int(delay * 1000)))
+        page.select_option('select[name*="ddlTeam"]', team_code)
+        html = wait_for_team_table(page, team_name, max(delay, 2.0))
+        rows = parse_table(html, year, team_code, team_name)
+
+    if not rows:
+        print(f"      [경고] {team_name}({team_code}) 선택 후에도 표에서 선수를 찾지 못했습니다.", flush=True)
+
     total_pages = get_total_pages(html)
 
     for page_number in range(2, total_pages + 1):
