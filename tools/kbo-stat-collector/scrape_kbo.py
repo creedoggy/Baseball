@@ -184,20 +184,37 @@ def collect_team_rows(page, page_key: str, year: int, team_code: str, team_name:
     raise RuntimeError(f"{year} {team_name} 수집 실패: {last_error}")
 
 def collect_year_page(page, page_key: str, year: int, delay: float) -> list[dict[str, Any]]:
-    # 구단 목록 역시 연도 선택 직후가 아니라 네트워크 안정화 이후 확인.
-    page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
-    page.select_option('select[name*="ddlSeason"]', str(year))
-    page.wait_for_load_state("networkidle", timeout=60000)
-    page.wait_for_timeout(int(delay * 1000))
-    teams = get_teams(page)
+    # 연도 변경 후 구단 드롭다운이 실제 참가 구단을 포함할 때까지 기다린다.
     expected = historical_team_codes(year)
-    # 사이트가 현재/다른 시즌 구단 목록을 보여주더라도 실제 참가 구단만 사용.
-    teams = [(code, name) for code, name in teams if code in expected]
-    codes = [code for code, _ in teams]
-    if len(codes) != len(set(codes)):
-        raise RuntimeError(f"{year}년 {page_key}: 중복 구단 코드 {codes}")
-    if set(codes) != expected:
-        raise RuntimeError(f"{year}년 {page_key}: 구단 목록 불일치 (기대 {sorted(expected)}, 실제 {sorted(codes)})")
+    last_error = None
+    teams = []
+    for attempt in range(3):
+        try:
+            page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
+            page.select_option('select[name*="ddlSeason"]', str(year))
+            page.wait_for_function(
+                """({year, expected}) => {
+                    const season = document.querySelector('select[name*="ddlSeason"]');
+                    const team = document.querySelector('select[name*="ddlTeam"]');
+                    if (!season || !team || season.value !== String(year)) return false;
+                    const values = new Set(Array.from(team.options).map(o => o.value));
+                    return expected.every(code => values.has(code));
+                }""",
+                arg={"year": year, "expected": sorted(expected)}, timeout=15000)
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_timeout(int(delay * 1000))
+            raw_teams = get_teams(page)
+            teams = [(code, name) for code, name in raw_teams if code in expected]
+            codes = [code for code, _ in teams]
+            if len(codes) != len(set(codes)) or set(codes) != expected:
+                raise RuntimeError(f"구단 목록 불일치: 기대 {sorted(expected)}, 실제 {sorted(codes)}")
+            break
+        except Exception as exc:
+            last_error = exc
+            raw_teams = get_teams(page)
+            print(f"  [구단 목록 재시도 {attempt+1}/3] {year} {page_key}: {exc}; 표시 목록 {raw_teams}", flush=True)
+    else:
+        raise RuntimeError(f"{year}년 {page_key}: 구단 목록 확인 실패: {last_error}")
     print(f"  참가 구단 {len(teams)}개 확인", flush=True)
     all_rows = []
     for code, name in teams:
