@@ -24,5 +24,49 @@ async function shop(){
  };
  render();
 }
-function derby(){let hits=0,swings=0;const c=state.cards.find(c=>c.id===state.selected)||state.cards[0];const render=(done=false)=>{v.innerHTML='<div class="panel"><h2>홈런 레이스 · 간이판</h2><p>타자: '+esc(c?.name||'테스트 타자')+'</p><p>남은 스윙 '+(10-swings)+'</p><p>홈런 '+hits+'</p>'+(done?'<p>획득 '+(hits*5)+'P</p><button id="retryDerby">다시 시작</button>':'<button id="swing">스윙!</button>')+'</div>';if(done)document.getElementById('retryDerby').onclick=derby;else document.getElementById('swing').onclick=()=>{if(Math.random()<0.35+(c?values(c)[0]:50)/500)hits++;swings++;if(swings===10){state.wallet+=hits*5;save();render(true)}else render()}};render()}
+function derby(){
+ let timer=0,frame=0,round=0,hits=0,score=0,phase='select',startTime=0,result='',ball=null,flight=null,finished=false;
+ let c=state.cards.find(x=>x.id===state.selected)||state.cards[0]||null;
+ const power=()=>c?values(c)[0]:65;
+ function stop(){cancelAnimationFrame(frame);clearTimeout(timer);document.removeEventListener('keydown',key);}
+ function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
+ function render(){
+ v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<div class="hr-meter"><div id="hrTiming"></div></div><button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
+ const canvas=document.getElementById('derbyCanvas'),ctx=canvas.getContext('2d');
+ if(phase==='select'){document.getElementById('hrPlayer').onchange=e=>{c=state.cards.find(x=>x.id===e.target.value)||null;stop();render()};document.getElementById('hrStart').onclick=()=>{phase='play';result='준비!';document.addEventListener('keydown',key);render();timer=setTimeout(pitch,800)};drawScene(ctx,0);}
+ else if(phase==='end'){document.getElementById('hrRetry').onclick=derby;drawScene(ctx,0);}
+ else{document.getElementById('hrSwing').onclick=swing;loop(ctx);}
+ }
+ function drawScene(g,t){
+ const w=720,h=420;const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#09132e');sky.addColorStop(1,'#304f77');g.fillStyle=sky;g.fillRect(0,0,w,h);
+ g.fillStyle='#15243a';g.fillRect(0,65,w,135);for(let y=75;y<190;y+=12){g.fillStyle=y%24?'#293c55':'#1e3048';g.fillRect(0,y,w,4);}
+ for(const x of [35,610]){g.fillStyle='#d8edff';g.shadowColor='#b9e2ff';g.shadowBlur=25;g.fillRect(x,15,75,7);g.shadowBlur=0;}
+ g.fillStyle='#24563e';g.beginPath();g.moveTo(0,230);g.quadraticCurveTo(360,110,720,230);g.lineTo(720,420);g.lineTo(0,420);g.fill();
+ g.strokeStyle='#ffffff55';g.lineWidth=3;g.beginPath();g.moveTo(360,410);g.lineTo(0,220);g.moveTo(360,410);g.lineTo(720,220);g.stroke();
+ g.fillStyle='#9c7654';g.beginPath();g.ellipse(360,365,130,42,0,0,Math.PI*2);g.fill();g.fillStyle='#c6ad88';g.beginPath();g.moveTo(340,405);g.lineTo(380,405);g.lineTo(380,415);g.lineTo(360,425);g.lineTo(340,415);g.fill();
+ // 투수
+ g.fillStyle='#e5eaf2';g.fillRect(348,205,24,38);g.fillStyle='#e7b995';g.beginPath();g.arc(360,196,10,0,Math.PI*2);g.fill();g.fillStyle='#18243a';g.fillRect(348,185,24,5);g.fillRect(348,242,9,20);g.fillRect(363,242,9,20);
+ // 타자
+ g.fillStyle='#f2f4f8';g.fillRect(423,323,35,52);g.fillStyle='#18223a';g.fillRect(425,373,12,36);g.fillRect(447,373,12,36);g.fillStyle='#dba982';g.beginPath();g.arc(440,310,15,0,Math.PI*2);g.fill();g.fillStyle='#15213b';g.fillRect(424,293,32,12);g.strokeStyle='#d5a46e';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(451,337);g.lineTo(phase==='play'&&ball?.swung?375:495,phase==='play'&&ball?.swung?320:285);g.stroke();
+ if(ball&&!ball.swung){g.fillStyle='#fff';g.shadowColor='#fff';g.shadowBlur=12;g.beginPath();g.arc(ball.x,ball.y,ball.r,0,Math.PI*2);g.fill();g.shadowBlur=0;}
+ if(flight){g.fillStyle='#ffe78c';g.shadowColor='#ffd45c';g.shadowBlur=22;g.beginPath();g.arc(flight.x,flight.y,8,0,Math.PI*2);g.fill();g.shadowBlur=0;}
+ g.fillStyle='#fff';g.font='bold 17px Arial';g.fillText('HOME RUN RACE',20,30);g.fillStyle='#9fd8ff';g.font='bold 14px Arial';g.fillText('POWER '+power(),20,51);
+ }
+ function loop(ctx){
+ if(!document.getElementById('derbyCanvas')||document.getElementById('derbyCanvas').getContext('2d')!==ctx){stop();return;}
+ const now=performance.now();if(ball&&!ball.swung){const p=Math.min(1,(now-startTime)/ball.duration);ball.x=360+40*p;ball.y=210+140*p;ball.r=4+12*p;const marker=document.getElementById('hrTiming');if(marker)marker.style.left=(p*100)+'%';if(p>=1){ball.swung=true;resolve('MISS',0);}}
+ if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-310*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
+ drawScene(ctx,now);frame=requestAnimationFrame(()=>loop(ctx));
+ }
+ function pitch(){if(phase!=='play')return;round++;ball={x:360,y:210,r:4,duration:1200+Math.random()*450,swung:false};startTime=performance.now();result='지금! 공을 보고 스윙';render();}
+ function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;const delta=Math.abs(p-.82);let label='MISS',distance=0;
+ if(delta<=.065){label='PERFECT';distance=Math.round(115+power()*1.6+Math.random()*25);}
+ else if(delta<=.14){label='GOOD';distance=Math.round(90+power()*1.25+Math.random()*25);}
+ else if(delta<=.23){label='FOUL / OUT';distance=Math.round(35+Math.random()*45);}
+ if(label==='PERFECT'||label==='GOOD'){flight={start:performance.now(),targetX:200+Math.random()*320,x:400,y:350};if(distance>=110){hits++;score=Math.max(score,distance);resolve(label+' · HOME RUN! · '+distance+'m',1);}else resolve(label+' · 외야 뜬공 · '+distance+'m',0);}
+ else resolve(label,0);
+ }
+ function resolve(label,hr){result=label;const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';timer=setTimeout(()=>{if(phase!=='play')return;if(round>=10){phase='end';if(!finished){finished=true;state.wallet+=hits*5;save();}stop();render();}else pitch();},1100);}
+ stop();render();
+}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>({roster,train,shop,derby}[b.dataset.tab])());save();if(new URLSearchParams(location.search).get('tab')==='shop'){document.querySelector('[data-tab="shop"]')?.classList.add('active');setTimeout(()=>shop(),0);}else roster();
