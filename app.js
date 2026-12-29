@@ -116,7 +116,7 @@ function derby(){
  function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
  function render(){
  cancelAnimationFrame(frame);
- v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<div class="hr-meter"><div id="hrTiming"></div></div><button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
+ v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
  const canvas=document.getElementById('derbyCanvas'),ctx=canvas.getContext('2d');
  if(phase==='select'){document.getElementById('hrPlayer').onchange=e=>{c=state.cards.find(x=>x.id===e.target.value)||null;stop();render()};document.getElementById('hrStart').onclick=()=>{phase='play';result='준비!';document.addEventListener('keydown',key);render();timer=setTimeout(pitch,800)};drawScene(ctx,0);}
  else if(phase==='end'){document.getElementById('hrRetry').onclick=derby;drawScene(ctx,0);}
@@ -128,16 +128,16 @@ function derby(){
  }
  function loop(ctx){
  if(!document.getElementById('derbyCanvas')||document.getElementById('derbyCanvas').getContext('2d')!==ctx){return;}
- const now=performance.now();if(ball&&!ball.swung){const p=Math.min(1,(now-startTime)/ball.duration);ball.x=360+40*p;ball.y=210+140*p;ball.r=4+12*p;const marker=document.getElementById('hrTiming');if(marker)marker.style.left=(p*100)+'%';if(p>=1){ball.swung=true;resolve('MISS',0);}}
- if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-310*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
+ const now=performance.now();if(ball&&!ball.swung){const p=Math.min(1,(now-startTime)/ball.duration);ball.x=360+40*p;ball.y=210+140*p;ball.r=4+12*p;if(p>=1){ball.swung=true;resolve('MISS',0);}}
+ if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-flight.height*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
  drawScene(ctx,now);frame=requestAnimationFrame(()=>loop(ctx));
  }
  function pitch(){if(phase!=='play'||!document.getElementById('derbyCanvas'))return;round++;flight=null;swingAt=-9999;ball={x:360,y:210,r:4,duration:1600+Math.random()*400,swung:false};startTime=performance.now();result='공을 보고 스윙!';const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';}
- function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;swingAt=performance.now();const delta=Math.abs(p-.82);let label='MISS',distance=0;
- if(delta<=.065){label='PERFECT';distance=Math.round(115+power()*1.6+Math.random()*25);}
- else if(delta<=.14){label='GOOD';distance=Math.round(90+power()*1.25+Math.random()*25);}
- else if(delta<=.23){label='FOUL / OUT';distance=Math.round(35+Math.random()*45);}
- if(label==='PERFECT'||label==='GOOD'){flight={start:performance.now(),targetX:200+Math.random()*320,x:400,y:350};if(distance>=110){hits++;score=Math.max(score,distance);resolve(label+' · HOME RUN! · '+distance+'m',1);}else resolve(label+' · 외야 뜬공 · '+distance+'m',0);}
+ function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;swingAt=performance.now();const delta=Math.abs(p-.82),pw=Math.max(0,Math.min(100,power()));let label='MISS',distance=0;
+ if(delta<=.065){label='PERFECT';distance=Math.round(105+pw*.15+Math.random()*15);}
+ else if(delta<=.14){label='GOOD';distance=Math.round(70+pw*.15+Math.random()*25);}
+ else if(delta<=.23){label='단타';distance=Math.round(15+Math.random()*30);}
+ if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?190+(distance-120)*2:Math.min(150,35+distance),x:400,y:350};if(hr){hits++;score=Math.max(score,distance);resolve(label+' · HOME RUN! · '+distance+'m',1);}else{score=Math.max(score,distance);resolve(label+' · '+(label==='단타'?'단타':'외야 타구')+' · '+distance+'m',0);}}
  else resolve(label,0);
  }
  function resolve(label,hr){result=label;const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';timer=setTimeout(()=>{if(phase!=='play')return;if(round>=10){phase='end';if(!finished){finished=true;state.wallet+=hits*5;save();}stop();render();}else pitch();},1100);}
