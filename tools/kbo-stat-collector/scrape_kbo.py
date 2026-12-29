@@ -213,6 +213,17 @@ def collect_hyundai_from_league(page, year: int, delay: float) -> list[dict[str,
             page.wait_for_timeout(int(delay * 1000))
             html = page.content()
         part = parse_table(html, year, "HD", "현대")
+        soup = BeautifulSoup(html, "html.parser")
+        pager = soup.select_one('[id*="ucPager"]')
+        if pager:
+            controls = [(x.name, x.get("id"), x.get_text(strip=True),
+                         x.get("href"), x.get("disabled"), x.get("class"))
+                        for x in pager.select("a, input, span, button")]
+            print(f"      페이지 {n}: 전체 {len(part)}행 / 페이저 {controls}", flush=True)
+        else:
+            print(f"      페이지 {n}: 전체 {len(part)}행 / 페이저 없음", flush=True)
+        print(f"      페이지 {n} 팀 분포: {pd.Series([r.get('팀명') or r.get('팀') for r in part]).value_counts().to_dict()}", flush=True)
+        print(f"      페이지 {n} 선수: {[(r.get('선수명'), r.get('팀명') or r.get('팀'), r.get('playerId')) for r in part]}", flush=True)
         for row in part:
             actual = row.get("팀명") or row.get("팀")
             if actual not in allowed:
