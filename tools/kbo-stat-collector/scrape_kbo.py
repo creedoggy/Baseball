@@ -21,6 +21,15 @@ PAGES = {
     "pitcher_basic2": "/Record/Player/PitcherBasic/Basic2.aspx",
 }
 
+# 팀당 정규시즌 경기 수. 규정타석 = 팀 경기 수 × 3.1
+REGULAR_SEASON_GAMES_PER_TEAM = {
+    **{year: 133 for year in range(2000, 2005)},
+    **{year: 126 for year in range(2005, 2009)},
+    **{year: 133 for year in range(2009, 2013)},
+    **{year: 128 for year in range(2013, 2015)},
+    **{year: 144 for year in range(2015, 2026)},
+}
+
 
 def clean_number(value: Any) -> float | None:
     if value is None:
@@ -196,6 +205,32 @@ def merge_basic_and_detail(basic: list[dict[str, Any]], detail: list[dict[str, A
     return merged
 
 
+def filter_hitters_by_reg_pa(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """규정타석의 30% 이상을 기록한 타자만 남긴다."""
+    filtered = []
+    for row in rows:
+        year = int(row.get("year", 0))
+        games = REGULAR_SEASON_GAMES_PER_TEAM.get(year)
+        if games is None:
+            # 지원 연도 외에는 해당 팀 데이터의 경기 수 최댓값으로 추정한다.
+            team_games = [
+                clean_number(other.get("G")) for other in rows
+                if other.get("year") == row.get("year")
+                and other.get("teamCode") == row.get("teamCode")
+            ]
+            games = int(max((g for g in team_games if g is not None), default=0))
+
+        pa = clean_number(row.get("PA"))
+        regulation_pa = games * 3.1
+        minimum_pa = regulation_pa * 0.30
+        row["규정타석"] = round(regulation_pa, 1)
+        row["규정타석_30%"] = round(minimum_pa, 1)
+        row["규정타석_달성률"] = round(pa / regulation_pa, 4) if pa is not None and regulation_pa else None
+        if pa is not None and pa >= minimum_pa:
+            filtered.append(row)
+    return filtered
+
+
 def add_hitter_derived(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in rows:
         pa = clean_number(row.get("PA"))
@@ -234,7 +269,7 @@ def save_outputs(rows: list[dict[str, Any]], label: str, start: int, end: int, o
         "source": "https://www.koreabaseball.com",
         "collected_at": datetime.now().isoformat(timespec="seconds"),
         "total_records": len(rows),
-        "derived_fields": ["K%", "BB%"] if label == "hitter" else ["IP_decimal", "피안타율", "P/IP", "P/PA"],
+        "derived_fields": ["K%", "BB%", "규정타석", "규정타석_30%", "규정타석_달성률"] if label == "hitter" else ["IP_decimal", "피안타율", "P/IP", "P/PA"],
     }
     with (out_dir / f"{stem}.json").open("w", encoding="utf-8") as file:
         json.dump({"metadata": metadata, "data": rows}, file, ensure_ascii=False, indent=2)
@@ -266,9 +301,10 @@ def main() -> None:
             print(f"\n========== {year}년 타자 ==========", flush=True)
             h_basic = collect_year_page(page, "hitter_basic1", year, args.delay)
             h_detail = collect_year_page(page, "hitter_basic2", year, args.delay)
-            year_hitters = add_hitter_derived(merge_basic_and_detail(h_basic, h_detail))
+            all_year_hitters = merge_basic_and_detail(h_basic, h_detail)
+            year_hitters = add_hitter_derived(filter_hitters_by_reg_pa(all_year_hitters))
             hitters.extend(year_hitters)
-            print(f"  타자 통합: {len(year_hitters)}건", flush=True)
+            print(f"  타자 통합(규정타석 30% 이상): {len(year_hitters)}건 / 전체 {len(all_year_hitters)}건", flush=True)
 
             print(f"\n========== {year}년 투수 ==========", flush=True)
             p_basic = collect_year_page(page, "pitcher_basic1", year, args.delay)
