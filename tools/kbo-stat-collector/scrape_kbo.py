@@ -90,7 +90,9 @@ def get_teams(page) -> list[tuple[str, str]]:
 def get_total_pages(html: str) -> int:
     soup = BeautifulSoup(html, "html.parser")
     numbers = []
-    for link in soup.select(".paging a"):
+    # KBO 화면은 페이지에 따라 paging02 또는 다른 paging 컨테이너를 사용한다.
+    # 컨테이너 클래스에 의존하지 않고 실제 페이지 버튼 ID를 직접 찾는다.
+    for link in soup.select('a[id*="btnNo"]'):
         match = re.search(r"btnNo(\d+)", link.get("id", ""))
         if match:
             numbers.append(int(match.group(1)))
