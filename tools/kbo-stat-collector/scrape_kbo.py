@@ -101,7 +101,7 @@ BASE_TEAMS = {"SS", "OB", "LT", "HT", "HH", "LG", "SK"}
 
 def historical_team_codes(year: int) -> set[str]:
     if 2000 <= year <= 2007:
-        return BASE_TEAMS | {"HD"}
+        return set(BASE_TEAMS)  # 현대(HD)는 별도 수집기로 분리
     if 2008 <= year <= 2012:
         return BASE_TEAMS | {"WO"}
     if 2013 <= year <= 2014:
