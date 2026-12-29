@@ -27,7 +27,7 @@ REGULAR_SEASON_GAMES_PER_TEAM = {
     **{year: 126 for year in range(2005, 2009)},
     **{year: 133 for year in range(2009, 2013)},
     **{year: 128 for year in range(2013, 2015)},
-    **{year: 144 for year in range(2015, 2026)},
+    **{year: 144 for year in range(2015, 2027)},
 }
 
 
@@ -108,83 +108,82 @@ def get_total_pages(html: str) -> int:
     return max(numbers, default=1)
 
 
-def wait_for_team_table(page, team_name: str, delay: float) -> str:
-    """팀 선택 후 표가 실제 해당 팀 데이터로 갱신될 때까지 기다린다."""
-    page.wait_for_selector("table.tData01", timeout=60000)
-    try:
-        page.wait_for_function(
-            """teamName => {
-                const table = document.querySelector("table.tData01");
-                if (!table) return false;
-                return [...table.querySelectorAll("tbody tr")]
-                    .some(row => row.innerText.includes(teamName));
-            }""",
-            arg=team_name,
-            timeout=max(12000, int(delay * 1000) + 8000),
-        )
-    except Exception:
-        # 팀에 해당하는 행이 나타나지 않으면 호출부에서 한 번 재시도한다.
-        pass
-    return page.content()
+TEAM_ALIASES = {
+    "OB": {"두산", "OB"}, "SS": {"삼성"}, "LT": {"롯데"},
+    "HT": {"해태", "KIA"}, "HH": {"한화", "빙그레"},
+    "LG": {"LG", "MBC"}, "SK": {"SK", "SSG"},
+    "WO": {"우리", "히어로즈", "서울", "넥센", "키움"},
+    "KT": {"KT", "kt"}, "NC": {"NC"},
+    "HD": {"현대"}, "SL": {"쌍방울"},
+}
 
-
-def collect_team_rows(page, year: int, team_code: str, team_name: str, delay: float) -> list[dict[str, Any]]:
-    page.select_option('select[name*="ddlTeam"]', team_code)
-    html = wait_for_team_table(page, team_name, delay)
-    rows = parse_table(html, year, team_code, team_name)
-
-    # 일부 팀은 드롭다운 선택 직후 이전 표가 남아 있는 경우가 있어
-    # 시즌/팀을 다시 선택해 데이터 갱신을 한 번 더 시도한다.
+def verified_rows(html: str, year: int, code: str, name: str) -> list[dict[str, Any]]:
+    rows = parse_table(html, year, code, name)
     if not rows:
-        print(f"      [재시도] {team_name} 투수/타자 표 갱신 대기", flush=True)
-        page.reload(wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_selector('select[name*="ddlSeason"]', timeout=60000)
-        page.select_option('select[name*="ddlSeason"]', str(year))
-        page.wait_for_timeout(max(1500, int(delay * 1000)))
-        page.select_option('select[name*="ddlTeam"]', team_code)
-        html = wait_for_team_table(page, team_name, max(delay, 2.0))
-        rows = parse_table(html, year, team_code, team_name)
-
-    if not rows:
-        print(f"      [경고] {team_name}({team_code}) 선택 후에도 표에서 선수를 찾지 못했습니다.", flush=True)
-
-    total_pages = get_total_pages(html)
-
-    for page_number in range(2, total_pages + 1):
-        selector = f'a[id*="btnNo{page_number}"]'
-        if page.locator(selector).count() == 0:
-            break
-        page.locator(selector).first.click()
-        page.wait_for_timeout(int(max(delay, 0.8) * 1000))
-        page.wait_for_selector("table.tData01", timeout=60000)
-        html = page.content()
-        page_rows = parse_table(html, year, team_code, team_name)
-        if not page_rows:
-            break
-        rows.extend(page_rows)
+        raise RuntimeError("선수 행이 없습니다.")
+    allowed = TEAM_ALIASES.get(code, {name}) | {name}
+    for row in rows:
+        actual = row.get("팀명") or row.get("팀")
+        if not actual or actual not in allowed:
+            raise RuntimeError(f"표 구단 불일치: 요청 {name}, 실제 {actual!r}")
+        if not row.get("playerId"):
+            raise RuntimeError(f"선수 ID 누락: {row.get('선수명')}")
     return rows
 
+def collect_team_rows(page, page_key: str, year: int, team_code: str, team_name: str, delay: float) -> list[dict[str, Any]]:
+    last_error = None
+    for attempt in range(3):
+        try:
+            # 매 시도마다 독립적인 초기 화면에서 시작해 이전 팀 상태를 버린다.
+            page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
+            page.select_option('select[name*="ddlSeason"]', str(year))
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_function(
+                """y => document.querySelector('select[name*="ddlSeason"]')?.value === String(y)""",
+                arg=year, timeout=30000)
+            available = dict(get_teams(page))
+            if team_code not in available:
+                raise RuntimeError(f"선택 연도에 없는 구단 코드: {team_code}")
+            page.select_option('select[name*="ddlTeam"]', team_code)
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_timeout(int(delay * 1000))
+            html = page.content()
+            rows = verified_rows(html, year, team_code, team_name)
+            seen = {r["playerId"] for r in rows}
+            total_pages = get_total_pages(html)
+            for n in range(2, total_pages + 1):
+                selector = f'a[id*="btnNo{n}"]'
+                page.locator(selector).first.click(timeout=30000)
+                page.wait_for_load_state("networkidle", timeout=60000)
+                page.wait_for_timeout(int(delay * 1000))
+                next_html = page.content()
+                part = verified_rows(next_html, year, team_code, team_name)
+                ids = {r["playerId"] for r in part}
+                if ids & seen:
+                    raise RuntimeError(f"{n}페이지 중복 선수: 페이지 갱신 실패")
+                seen.update(ids)
+                rows.extend(part)
+            return rows
+        except Exception as exc:
+            last_error = exc
+            print(f"      [재시도 {attempt+1}/3] {year} {team_name}: {exc}", flush=True)
+    raise RuntimeError(f"{year} {team_name} 수집 실패: {last_error}")
 
 def collect_year_page(page, page_key: str, year: int, delay: float) -> list[dict[str, Any]]:
-    page.goto(BASE + PAGES[page_key], wait_until="domcontentloaded", timeout=60000)
-    page.wait_for_selector('select[name*="ddlSeason"]', timeout=60000)
+    # 구단 목록 역시 연도 선택 직후가 아니라 네트워크 안정화 이후 확인.
+    page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
     page.select_option('select[name*="ddlSeason"]', str(year))
-    page.wait_for_timeout(int(max(delay, 1.0) * 1000))
-    page.wait_for_selector("table.tData01", timeout=60000)
+    page.wait_for_load_state("networkidle", timeout=60000)
+    page.wait_for_timeout(int(delay * 1000))
     teams = get_teams(page)
     if not teams:
-        raise RuntimeError(f"{year}년 {page_key}: 팀 목록을 찾지 못했습니다.")
-
+        raise RuntimeError(f"{year}년 {page_key}: 팀 목록 없음")
     all_rows = []
-    for team_code, team_name in teams:
-        try:
-            rows = collect_team_rows(page, year, team_code, team_name, delay)
-            all_rows.extend(rows)
-            print(f"    {team_name}: {len(rows)}명", flush=True)
-        except Exception as exc:
-            print(f"    [팀 수집 실패] {team_name} ({team_code}): {exc}", flush=True)
+    for code, name in teams:
+        rows = collect_team_rows(page, page_key, year, code, name, delay)
+        all_rows.extend(rows)
+        print(f"    {name}: {len(rows)}명", flush=True)
     return all_rows
-
 
 def row_key(row: dict[str, Any]) -> tuple[str, str, str]:
     player = str(row.get("playerId") or row.get("선수명") or "")
@@ -192,18 +191,27 @@ def row_key(row: dict[str, Any]) -> tuple[str, str, str]:
 
 
 def merge_basic_and_detail(basic: list[dict[str, Any]], detail: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    detail_map = {row_key(row): row for row in detail}
+    def index(rows):
+        result = {}
+        for row in rows:
+            if not row.get("playerId"):
+                raise RuntimeError("선수 ID 누락: 통합 중단")
+            key = row_key(row)
+            if key in result:
+                raise RuntimeError(f"중복 선수 키: {key}")
+            result[key] = row
+        return result
+    left, right = index(basic), index(detail)
+    if left.keys() != right.keys():
+        raise RuntimeError(f"기본/세부 선수 불일치: 기본만 {len(left.keys()-right.keys())}, 세부만 {len(right.keys()-left.keys())}")
     merged = []
-    for source in basic:
+    for key, source in left.items():
         row = dict(source)
-        extra = detail_map.pop(row_key(source), {})
-        for key, value in extra.items():
-            if key not in ("year", "teamCode", "teamName", "playerId") and value not in (None, ""):
-                row[key] = value
+        for k, v in right[key].items():
+            if k not in ("year", "teamCode", "teamName", "playerId") and v not in (None, ""):
+                row[k] = v
         merged.append(row)
-    merged.extend(detail_map.values())
     return merged
-
 
 def filter_hitters_by_reg_pa(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """규정타석의 30% 이상을 기록한 타자만 남긴다."""
@@ -297,6 +305,7 @@ def main() -> None:
         page = browser.new_page()
         page.set_default_timeout(60000)
 
+        checkpoint_dir = Path(args.output) / "yearly"
         for year in range(args.start, args.end + 1):
             print(f"\n========== {year}년 타자 ==========", flush=True)
             h_basic = collect_year_page(page, "hitter_basic1", year, args.delay)
@@ -311,6 +320,8 @@ def main() -> None:
             p_detail = collect_year_page(page, "pitcher_basic2", year, args.delay)
             year_pitchers = add_pitcher_derived(merge_basic_and_detail(p_basic, p_detail))
             pitchers.extend(year_pitchers)
+            save_outputs(year_hitters, "hitter", year, year, checkpoint_dir)
+            save_outputs(year_pitchers, "pitcher", year, year, checkpoint_dir)
             print(f"  투수 통합: {len(year_pitchers)}건", flush=True)
 
         browser.close()
