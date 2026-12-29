@@ -115,3 +115,7 @@
  top:25%;left:7%;right:auto;width:auto;max-width:62%;
  text-align:left;font-size:6cqw;line-height:1.25;
 }
+
+/* Player artwork layers: optional background PNG sits behind transparent foreground PNG. */
+.pcard .pc-player.pc-back{z-index:4;opacity:1;object-fit:cover;object-position:center top}
+.pcard .pc-player.pc-front{z-index:5}
