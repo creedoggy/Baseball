@@ -55,6 +55,9 @@ function shop(){
   const signature=pack==='signature';
   const special=signature?'시그니처':'임팩트';
   const shown=drawn.slice(0,revealed);
+  const cardFace=c=>'<div class="card-preview">'+(rarity(c)==='five'||rarity(c)==='four'?'<div class="gacha-rays"></div>':'')+renderPlayerCard(c)+'</div><b>'+esc(c.name)+'</b><small>'+esc(c.year)+' · '+esc(c.team)+' · '+esc(c.type==='시즌'?c.grade:c.type)+'</small>';
+  const tenGrid='<div class="gacha-revealed-grid gacha-ten-grid">'+drawn.map((c,i)=>'<div class="gacha-slot '+(i<revealed?'is-revealed '+rarity(c)+(i===revealed-1?' just-flipped':''):'is-hidden')+'" '+(i>=revealed?'data-flip="'+i+'" tabindex="0" role="button" aria-label="'+(i+1)+'번 카드 공개"':'')+'><div class="gacha-slot-inner"><div class="gacha-slot-back"><span>BASEBALL</span><b>PLAYER PACK</b></div><div class="gacha-slot-face">'+(i<revealed?cardFace(c):'')+'</div></div></div>').join('')+'</div>';
+  const tenControls=phase==='done'?'<div class="gacha-actions"><button id="gachaAgain" class="gacha-primary">계속 뽑기</button><button id="gachaRoster">선수단 확인</button></div>':'<div class="gacha-actions"><button id="revealNext" class="gacha-primary">다음 카드 뒤집기</button><button id="revealAll">모두 공개</button></div>';
   const counts={'임팩트':0,'시그니처':0,'5성':0,'4성':0,'3성':0};
   drawn.forEach(c=>{const k=c.type==='임팩트'?'임팩트':c.type==='시그니처'?'시그니처':c.grade;counts[k]=(counts[k]||0)+1});
   const revealMarkup = `<h3>${phase==='done'?'획득 결과':'카드 공개'}</h3><p class="gacha-progress">${revealed} / ${drawn.length}장 공개</p><div class="gacha-revealed-grid">${shown.map((c,i)=>'<div class="gacha-result-card '+rarity(c)+'" style="--reveal-delay:'+i*35+'ms"><div class="card-preview">'+(rarity(c)==='five'||rarity(c)==='four'?'<div class="gacha-rays"></div>':'')+renderPlayerCard(c)+'</div><b>'+esc(c.name)+'</b><small>'+esc(c.year)+' · '+esc(c.team)+' · '+esc(c.type==='시즌'?c.grade:c.type)+'</small></div>').join('')}</div>${phase==='done'?'<div class="gacha-actions"><button id="gachaAgain" class="gacha-primary">계속 뽑기</button><button id="gachaRoster">선수단 확인</button></div>':'<div class="gacha-actions"><button id="revealNext" class="gacha-primary">다음 카드 공개</button><button id="revealAll">모두 공개</button></div>'}`;
@@ -77,13 +80,14 @@ function shop(){
       </div>`:`
       <div class="gacha-stage gacha-stage-${phase} rarity-${best}">
        <div class="gacha-flash ${phase==='opening'?'active':''}"></div>
-       ${phase==='opening'?(drawn.length===10?'<div class="gacha-flash active"></div><h3>'+(step===0?'10 PACK OPENING':step===1?'PACK OPEN!':'카드를 확인하세요')+'</h3><div class="gacha-ten '+(step>0?'opened':'')+'">'+backs+'</div><button id="revealNext" class="gacha-primary" '+(step<2?'disabled':'')+'>카드 공개</button><button id="skipOpening">연출 건너뛰기</button>':'<div class="gacha-pack-art opening"><div class="pack-mark">BASEBALL<br><b>REVEAL</b></div></div><h3>선수팩 개봉!</h3><button id="revealNext" class="gacha-primary">첫 번째 카드 공개</button>'):revealMarkup}
+       ${drawn.length===10&&(phase!=='opening'||step===2)?'<h3>'+(phase==='done'?'획득 결과':'카드를 한 장씩 뒤집으세요')+'</h3><p class="gacha-progress">'+revealed+' / 10장 공개</p>'+tenGrid+tenControls:phase==='opening'?(drawn.length===10?'<div class="gacha-flash active"></div><h3>'+(step===0?'10 PACK OPENING':step===1?'PACK OPEN!':'카드를 확인하세요')+'</h3><div class="gacha-ten '+(step>0?'opened':'')+'">'+backs+'</div><button id="revealNext" class="gacha-primary" '+(step<2?'disabled':'')+'>카드 공개</button><button id="skipOpening">연출 건너뛰기</button>':'<div class="gacha-pack-art opening"><div class="pack-mark">BASEBALL<br><b>REVEAL</b></div></div><h3>선수팩 개봉!</h3><button id="revealNext" class="gacha-primary">첫 번째 카드 공개</button>'):revealMarkup}
        }
       </div>`}
     ${message?'<p class="gacha-message" role="status">'+esc(message)+'</p>':''}
     ${phase==='done'?'<div class="gacha-summary"><b>획득 요약</b><p>'+Object.entries(counts).filter(([k,n])=>n>0).map(([k,n])=>k+' '+n+'장').join(' · ')+'</p></div>':''}
     <div class="gacha-dev"><button id="testPoints">테스트 포인트 +50P</button></div>
    </section>`;
+  v.querySelectorAll('[data-flip]').forEach(el=>{const flip=()=>{const i=Number(el.dataset.flip);if(i>=revealed){revealed=i+1;phase=revealed===drawn.length?'done':'reveal';render()}};el.addEventListener('click',flip);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}})});
   document.getElementById('gachaSeason')?.addEventListener('click',()=>switchPack('season'));
   document.getElementById('gachaSignature')?.addEventListener('click',()=>switchPack('signature'));
   document.getElementById('testPoints').onclick=()=>{state.wallet+=50;save();render()};
