@@ -31,6 +31,7 @@ function derby(){
  function stop(){cancelAnimationFrame(frame);clearTimeout(timer);document.removeEventListener('keydown',key);}
  function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
  function render(){
+ cancelAnimationFrame(frame);
  v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<div class="hr-meter"><div id="hrTiming"></div></div><button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
  const canvas=document.getElementById('derbyCanvas'),ctx=canvas.getContext('2d');
  if(phase==='select'){document.getElementById('hrPlayer').onchange=e=>{c=state.cards.find(x=>x.id===e.target.value)||null;stop();render()};document.getElementById('hrStart').onclick=()=>{phase='play';result='준비!';document.addEventListener('keydown',key);render();timer=setTimeout(pitch,800)};drawScene(ctx,0);}
@@ -53,7 +54,7 @@ function derby(){
  g.fillStyle='#fff';g.font='bold 17px Arial';g.fillText('HOME RUN RACE',20,30);g.fillStyle='#9fd8ff';g.font='bold 14px Arial';g.fillText('POWER '+power(),20,51);
  }
  function loop(ctx){
- if(!document.getElementById('derbyCanvas')||document.getElementById('derbyCanvas').getContext('2d')!==ctx){stop();return;}
+ if(!document.getElementById('derbyCanvas')||document.getElementById('derbyCanvas').getContext('2d')!==ctx){return;}
  const now=performance.now();if(ball&&!ball.swung){const p=Math.min(1,(now-startTime)/ball.duration);ball.x=360+40*p;ball.y=210+140*p;ball.r=4+12*p;const marker=document.getElementById('hrTiming');if(marker)marker.style.left=(p*100)+'%';if(p>=1){ball.swung=true;resolve('MISS',0);}}
  if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-310*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
  drawScene(ctx,now);frame=requestAnimationFrame(()=>loop(ctx));
