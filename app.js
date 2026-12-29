@@ -134,8 +134,8 @@ function derby(){
  }
  function pitch(){if(phase!=='play'||!document.getElementById('derbyCanvas'))return;round++;flight=null;swingAt=-9999;ball={x:360,y:210,r:4,duration:1600+Math.random()*400,swung:false};startTime=performance.now();result='공을 보고 스윙!';const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';}
  function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;swingAt=performance.now();const delta=Math.abs(p-.82),pw=Math.max(0,Math.min(100,power()));let label='MISS',distance=0;
- if(delta<=.065){label='PERFECT';distance=Math.round(130+pw*.4+Math.random()*50);}
- else if(delta<=.14){label='GOOD';distance=Math.round(100+pw*.3+Math.random()*40);}
+ if(delta<=.065){label='PERFECT';const max=Math.max(130,Math.round(75+pw*1.45));distance=130+Math.floor(Math.random()*(max-130+1));}
+ else if(delta<=.14){label='GOOD';const max=Math.max(100,Math.round(70+pw));distance=100+Math.floor(Math.random()*(max-100+1));}
  else if(delta<=.23){label='단타';distance=Math.round(15+Math.random()*30);}
  if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?190+(distance-120)*2:Math.min(150,35+distance),x:400,y:350};if(hr){hits++;score=Math.max(score,distance);resolve(label+' · HOME RUN! · '+distance+'m',1);}else{score=Math.max(score,distance);resolve(label+' · '+(label==='단타'?'단타':'외야 타구')+' · '+distance+'m',0);}}
  else resolve(label,0);
