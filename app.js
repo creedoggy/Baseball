@@ -45,8 +45,10 @@ function derby(){
  g.fillStyle='#24563e';g.beginPath();g.moveTo(0,230);g.quadraticCurveTo(360,110,720,230);g.lineTo(720,420);g.lineTo(0,420);g.fill();
  g.strokeStyle='#ffffff55';g.lineWidth=3;g.beginPath();g.moveTo(360,410);g.lineTo(0,220);g.moveTo(360,410);g.lineTo(720,220);g.stroke();
  g.fillStyle='#9c7654';g.beginPath();g.ellipse(360,365,130,42,0,0,Math.PI*2);g.fill();g.fillStyle='#c6ad88';g.beginPath();g.moveTo(340,405);g.lineTo(380,405);g.lineTo(380,415);g.lineTo(360,425);g.lineTo(340,415);g.fill();
- // 투수
+ // 투수: 투구 동작
+ g.save();const pitchProgress=ball&&!ball.swung?Math.min(1,(t-startTime)/ball.duration):0;g.translate(360,225);g.rotate(pitchProgress<.25?-pitchProgress*.8:Math.min(.25,(pitchProgress-.25)*.7));g.translate(-360,-225);
  g.fillStyle='#e5eaf2';g.fillRect(348,205,24,38);g.fillStyle='#e7b995';g.beginPath();g.arc(360,196,10,0,Math.PI*2);g.fill();g.fillStyle='#18243a';g.fillRect(348,185,24,5);g.fillRect(348,242,9,20);g.fillRect(363,242,9,20);
+ g.strokeStyle='#e5eaf2';g.lineWidth=9;g.beginPath();g.moveTo(355,215);g.lineTo(phase==='play'&&ball?390:340,phase==='play'&&ball?245:205);g.stroke();g.restore();
  // 타자
  g.fillStyle='#f2f4f8';g.fillRect(423,323,35,52);g.fillStyle='#18223a';g.fillRect(425,373,12,36);g.fillRect(447,373,12,36);g.fillStyle='#dba982';g.beginPath();g.arc(440,310,15,0,Math.PI*2);g.fill();g.fillStyle='#15213b';g.fillRect(424,293,32,12);g.strokeStyle='#d5a46e';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(451,337);g.lineTo(phase==='play'&&ball?.swung?375:495,phase==='play'&&ball?.swung?320:285);g.stroke();
  if(ball&&!ball.swung){g.fillStyle='#fff';g.shadowColor='#fff';g.shadowBlur=12;g.beginPath();g.arc(ball.x,ball.y,ball.r,0,Math.PI*2);g.fill();g.shadowBlur=0;}
@@ -59,7 +61,7 @@ function derby(){
  if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-310*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
  drawScene(ctx,now);frame=requestAnimationFrame(()=>loop(ctx));
  }
- function pitch(){if(phase!=='play')return;round++;ball={x:360,y:210,r:4,duration:1200+Math.random()*450,swung:false};startTime=performance.now();result='지금! 공을 보고 스윙';render();}
+ function pitch(){if(phase!=='play'||!document.getElementById('derbyCanvas'))return;round++;flight=null;ball={x:360,y:210,r:4,duration:1600+Math.random()*400,swung:false};startTime=performance.now();result='공을 보고 스윙!';const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';}
  function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;const delta=Math.abs(p-.82);let label='MISS',distance=0;
  if(delta<=.065){label='PERFECT';distance=Math.round(115+power()*1.6+Math.random()*25);}
  else if(delta<=.14){label='GOOD';distance=Math.round(90+power()*1.25+Math.random()*25);}
