@@ -110,6 +110,54 @@ def historical_team_codes(year: int) -> set[str]:
         return BASE_TEAMS | {"WO", "NC", "KT"}
     raise ValueError(f"지원하지 않는 시즌: {year}")
 
+def diagnose_year(page, page_key: str, year: int) -> None:
+    """시즌 변경 전후의 실제 DOM과 요청을 비교한다. 수집 파일은 생성하지 않는다."""
+    url = BASE + PAGES[page_key]
+    requests = []
+    def observe(req):
+        if req.method != "GET" or req.resource_type in ("document", "xhr", "fetch"):
+            requests.append((req.method, req.resource_type, req.url))
+    page.on("request", observe)
+    def snapshot():
+        return page.evaluate("""() => {
+            const season = document.querySelector('select[name*="ddlSeason"]');
+            const team = document.querySelector('select[name*="ddlTeam"]');
+            const table = document.querySelector('table.tData01');
+            const rows = table ? Array.from(table.querySelectorAll('tbody tr')).slice(0, 3)
+                .map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim())) : [];
+            const fields = Array.from(document.querySelectorAll('input[type="hidden"]'))
+                .filter(el => /EVENTTARGET|EVENTARGUMENT|ASYNCPOST/.test(el.name))
+                .map(el => [el.name, el.value]);
+            return {url: location.href,
+                season: season ? {id: season.id, name: season.name, value: season.value,
+                    onchange: season.getAttribute('onchange'),
+                    years: Array.from(season.options).map(o => o.value).filter(v => v === '2001' || v === '2002' || v === '2003')} : null,
+                team: team ? {id: team.id, value: team.value, onchange: team.getAttribute('onchange'),
+                    options: Array.from(team.options).map(o => [o.value, o.text.trim()])} : null,
+                fields, headers: table ? Array.from(table.querySelectorAll('thead th')).map(th => th.innerText.trim()) : [],
+                rows};
+        }""")
+    try:
+        print(f"\n========== 진단 {year} {page_key} ==========", flush=True)
+        page.goto(url, wait_until="load", timeout=60000)
+        print("선택 전:", json.dumps(snapshot(), ensure_ascii=False), flush=True)
+        if page.locator('select[name*="ddlSeason"] option').filter(has_text=str(year)).count() == 0:
+            raise RuntimeError(f"시즌 옵션 {year} 없음")
+        # 실제 클릭으로 네이티브 change 이벤트 발생. 값이 이미 같으면 2003을 거쳐 되돌린다.
+        season = page.locator('select[name*="ddlSeason"]')
+        if season.input_value() == str(year):
+            season.select_option(str(year + 1))
+            page.wait_for_load_state("networkidle", timeout=60000)
+        season = page.locator('select[name*="ddlSeason"]')
+        season.select_option(str(year))
+        page.wait_for_load_state("networkidle", timeout=60000)
+        page.wait_for_timeout(2500)
+        print("선택 후:", json.dumps(snapshot(), ensure_ascii=False), flush=True)
+        print("요청:", json.dumps(requests, ensure_ascii=False), flush=True)
+    finally:
+        page.remove_listener("request", observe)
+
+
 def get_total_pages(html: str) -> int:
     soup = BeautifulSoup(html, "html.parser")
     numbers = []
@@ -331,6 +379,7 @@ def main() -> None:
     parser.add_argument("--end", type=int, default=2025)
     parser.add_argument("--delay", type=float, default=1.2)
     parser.add_argument("--headed", action="store_true")
+    parser.add_argument("--diagnose-year", type=int, help="시즌 선택 전후 진단만 실행 (파일 미저장)")
     parser.add_argument("--output", default="output")
     args = parser.parse_args()
     if args.start > args.end:
@@ -342,6 +391,13 @@ def main() -> None:
         browser = playwright.chromium.launch(headless=not args.headed)
         page = browser.new_page()
         page.set_default_timeout(60000)
+        if args.diagnose_year is not None:
+            try:
+                for page_key in PAGES:
+                    diagnose_year(page, page_key, args.diagnose_year)
+            finally:
+                browser.close()
+            return
 
         checkpoint_dir = Path(args.output) / "yearly"
         for year in range(args.start, args.end + 1):
