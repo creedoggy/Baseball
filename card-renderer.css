@@ -68,3 +68,39 @@
   border-color:#ffe8f3;outline-color:#a64b7b;
   box-shadow:0 0 5px #f5a8d088,inset 0 1px 2px #fff;
 }
+
+/* Shared 180:300 card layout. Header uses width-relative units at every size. */
+.pcard{container-type:inline-size;aspect-ratio:3/5;min-width:0}
+.pcard .pc-inner{box-sizing:border-box}
+.pcard .pc-stars,.pcard.season .pc-stars{
+ top:3%;left:5%;right:auto;width:70%;max-width:70%;text-align:left;
+ font:900 8cqw/1.15 Arial,sans-serif;letter-spacing:0;white-space:nowrap;
+}
+.pcard .pc-ovr,.pcard.season .pc-ovr{
+ top:13%;left:5%;font:900 italic 16cqw/1.15 Arial,sans-serif;
+ font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.pcard .pc-type,.pcard.season .pc-type{
+ top:25%;left:5%;right:5%;font:900 6.2cqw/1.25 Arial,sans-serif;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pcard .pc-logo,.pcard.season .pc-logo{
+ top:4%;left:auto;right:4%;width:17%;height:10%;
+}
+.pcard .pc-level,.pcard.season .pc-level{
+ top:16%;right:4%;width:19%;height:7%;min-height:0;
+ font-size:7cqw;line-height:1.15;letter-spacing:0;padding:0 1%;
+}
+.pcard .pc-name,.pcard.season .pc-name{
+ bottom:1%;left:4%;right:4%;height:11%;min-height:0;
+ padding:0 2% 1%;box-sizing:border-box;
+}
+.pcard .pc-name strong,.pcard.season .pc-name strong{
+ font-size:8.5cqw;line-height:1.3;max-width:100%;white-space:nowrap;
+}
+.pcard .pc-player,.pcard.season img.pc-player{
+ top:31%;height:58%;bottom:auto;object-position:center top;
+}
+.pcard.season .pc-word{top:54%}
+.pcard.season .pc-year{top:62%}
+.pcard.season .pc-fade{height:25%}
