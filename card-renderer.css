@@ -104,3 +104,14 @@
 .pcard.season .pc-word{top:54%}
 .pcard.season .pc-year{top:62%}
 .pcard.season .pc-fade{height:25%}
+
+/* Keep all header labels inside the frame in both scout views. */
+.pcard .pc-stars,.pcard.season .pc-stars{
+ top:5%;left:7%;right:7%;width:auto;max-width:none;
+ text-align:center;font-size:7.2cqw;line-height:1.25;
+ box-sizing:border-box;
+}
+.pcard .pc-type,.pcard.season .pc-type{
+ top:25%;left:7%;right:auto;width:auto;max-width:62%;
+ text-align:left;font-size:6cqw;line-height:1.25;
+}
