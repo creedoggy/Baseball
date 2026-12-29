@@ -2,9 +2,8 @@
 function shop(){
  v.innerHTML='<div class="panel"><h2>선수팩</h2><p>선수 데이터를 불러오는 중…</p></div>';
  let pool;
- try{poolPromiseForShop()}catch(e){}
  function poolPromiseForShop(){return loadBatterPool().then(x=>{pool=x;render()}).catch(()=>{v.innerHTML='<div class="panel"><h2>선수 데이터 로드 실패</h2><p>새로고침 후 다시 시도하세요.</p></div>'})}
- let pack='season',phase='select',drawn=[],revealed=0,message='',timer=null,step=0;
+ let pack='season',phase='select',drawn=[],revealed=0,message='',timer=null,step=0,flipped=new Set(),lastFlipped=-1;
  const prices={season:5,signature:20};
  const seasonPool=()=>pool.filter(c=>c.type==='시즌');
  const candidates=(type,grade)=>pool.filter(c=>c.type===type&&(!grade||c.grade===grade));
@@ -42,13 +41,14 @@ function shop(){
   state.cards.push(...next);
   state.drawHistory=[...next.map(c=>c.id),...(state.drawHistory||[])].slice(0,100);
   save();
-  drawn=next;revealed=0;phase='opening';step=0;message='';
+  drawn=next;revealed=0;flipped.clear();lastFlipped=-1;phase='opening';step=0;message='';
   render();
  };
- const switchPack=next=>{clearTimeout(timer);pack=next;phase='select';drawn=[];revealed=0;step=0;message='';render()};
+ const switchPack=next=>{clearTimeout(timer);pack=next;phase='select';drawn=[];revealed=0;flipped.clear();lastFlipped=-1;step=0;message='';render()};
  const rarity=c=>c.type==='임팩트'?'impact':c.type==='시그니처'?'signature':c.grade==='5성'?'five':c.grade==='4성'?'four':'three';
- const revealNext=()=>{clearTimeout(timer);revealed=Math.min(drawn.length,revealed+1);phase=revealed===drawn.length?'done':'reveal';render()};
- const revealAll=()=>{clearTimeout(timer);revealed=drawn.length;phase='done';render()};
+ const flipOne=i=>{if(flipped.has(i)||i<0||i>=drawn.length)return;flipped.add(i);lastFlipped=i;revealed=flipped.size;phase=revealed===drawn.length?'done':'reveal';render()};
+ const revealNext=()=>{clearTimeout(timer);flipOne(drawn.findIndex((_,i)=>!flipped.has(i)))};
+ const revealAll=()=>{clearTimeout(timer);drawn.forEach((_,i)=>flipped.add(i));lastFlipped=-1;revealed=flipped.size;phase='done';render()};
  const render=()=>{
   const best=drawn.map(rarity).sort((a,b)=>['signature','impact','five','four','three'].indexOf(a)-['signature','impact','five','four','three'].indexOf(b))[0]||'three';
   const backs=Array.from({length:10},(_,i)=>'<div class="gacha-back" style="--i:'+i+'"><span>BASEBALL</span><b>PLAYER PACK</b></div>').join('');
@@ -56,7 +56,7 @@ function shop(){
   const special=signature?'시그니처':'임팩트';
   const shown=drawn.slice(0,revealed);
   const cardFace=c=>'<div class="card-preview">'+(rarity(c)==='five'||rarity(c)==='four'?'<div class="gacha-rays"></div>':'')+renderPlayerCard(c)+'</div><b>'+esc(c.name)+'</b><small>'+esc(c.year)+' · '+esc(c.team)+' · '+esc(c.type==='시즌'?c.grade:c.type)+'</small>';
-  const tenGrid='<div class="gacha-revealed-grid gacha-ten-grid">'+drawn.map((c,i)=>'<div class="gacha-slot '+(i<revealed?'is-revealed '+rarity(c)+(i===revealed-1?' just-flipped':''):'is-hidden')+'" '+(i>=revealed?'data-flip="'+i+'" tabindex="0" role="button" aria-label="'+(i+1)+'번 카드 공개"':'')+'><div class="gacha-slot-inner"><div class="gacha-slot-back"><span>BASEBALL</span><b>PLAYER PACK</b></div><div class="gacha-slot-face">'+(i<revealed?cardFace(c):'')+'</div></div></div>').join('')+'</div>';
+  const tenGrid='<div class="gacha-revealed-grid gacha-ten-grid">'+drawn.map((c,i)=>'<div class="gacha-slot '+(flipped.has(i)?'is-revealed '+rarity(c)+(i===lastFlipped?' just-flipped':''):'is-hidden')+'" '+(!flipped.has(i)?'data-flip="'+i+'" tabindex="0" role="button" aria-label="'+(i+1)+'번 카드 공개"':'')+'><div class="gacha-slot-inner"><div class="gacha-slot-back"><span>BASEBALL</span><b>PLAYER PACK</b></div><div class="gacha-slot-face">'+(flipped.has(i)?cardFace(c):'')+'</div></div></div>').join('')+'</div>';
   const tenControls=phase==='done'?'<div class="gacha-actions"><button id="gachaAgain" class="gacha-primary">계속 뽑기</button><button id="gachaRoster">선수단 확인</button></div>':'<div class="gacha-actions"><button id="revealNext" class="gacha-primary">다음 카드 뒤집기</button><button id="revealAll">모두 공개</button></div>';
   const counts={'임팩트':0,'시그니처':0,'5성':0,'4성':0,'3성':0};
   drawn.forEach(c=>{const k=c.type==='임팩트'?'임팩트':c.type==='시그니처'?'시그니처':c.grade;counts[k]=(counts[k]||0)+1});
@@ -87,7 +87,7 @@ function shop(){
     ${phase==='done'?'<div class="gacha-summary"><b>획득 요약</b><p>'+Object.entries(counts).filter(([k,n])=>n>0).map(([k,n])=>k+' '+n+'장').join(' · ')+'</p></div>':''}
     <div class="gacha-dev"><button id="testPoints">테스트 포인트 +50P</button></div>
    </section>`;
-  v.querySelectorAll('[data-flip]').forEach(el=>{const flip=()=>{const i=Number(el.dataset.flip);if(i>=revealed){revealed=i+1;phase=revealed===drawn.length?'done':'reveal';render()}};el.addEventListener('click',flip);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}})});
+  v.querySelectorAll('[data-flip]').forEach(el=>{const flip=()=>{const i=Number(el.dataset.flip);flipOne(i)};el.addEventListener('click',flip);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}})});
   document.getElementById('gachaSeason')?.addEventListener('click',()=>switchPack('season'));
   document.getElementById('gachaSignature')?.addEventListener('click',()=>switchPack('signature'));
   document.getElementById('testPoints').onclick=()=>{state.wallet+=50;save();render()};
@@ -97,7 +97,7 @@ function shop(){
   document.getElementById('skipOpening')?.addEventListener('click',()=>{clearTimeout(timer);step=2;render()});
   if(phase==='opening'&&drawn.length===10&&step<2){clearTimeout(timer);timer=setTimeout(()=>{step++;render()},step===0?900:650)}
   document.getElementById('revealAll')?.addEventListener('click',revealAll);
-  document.getElementById('gachaAgain')?.addEventListener('click',()=>{phase='select';drawn=[];revealed=0;render()});
+  document.getElementById('gachaAgain')?.addEventListener('click',()=>{phase='select';drawn=[];revealed=0;flipped.clear();lastFlipped=-1;render()});
   document.getElementById('gachaRoster')?.addEventListener('click',roster);
  };
  poolPromiseForShop();
