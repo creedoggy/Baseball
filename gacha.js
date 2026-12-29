@@ -4,7 +4,7 @@ function shop(){
  let pool;
  try{poolPromiseForShop()}catch(e){}
  function poolPromiseForShop(){return loadBatterPool().then(x=>{pool=x;render()}).catch(()=>{v.innerHTML='<div class="panel"><h2>선수 데이터 로드 실패</h2><p>새로고침 후 다시 시도하세요.</p></div>'})}
- let pack='season',phase='select',drawn=[],revealed=0,message='';
+ let pack='season',phase='select',drawn=[],revealed=0,message='',timer=null,step=0;
  const prices={season:5,signature:20};
  const seasonPool=()=>pool.filter(c=>c.type==='시즌');
  const candidates=(type,grade)=>pool.filter(c=>c.type===type&&(!grade||c.grade===grade));
@@ -41,13 +41,15 @@ function shop(){
   state.cards.push(...next);
   state.drawHistory=[...next.map(c=>c.id),...(state.drawHistory||[])].slice(0,100);
   save();
-  drawn=next;revealed=0;phase='opening';message='';
+  drawn=next;revealed=0;phase='opening';step=0;message='';
   render();
  };
  const rarity=c=>c.type==='임팩트'?'impact':c.type==='시그니처'?'signature':c.grade==='5성'?'five':c.grade==='4성'?'four':'three';
- const revealNext=()=>{revealed=Math.min(drawn.length,revealed+1);phase=revealed===drawn.length?'done':'reveal';render()};
- const revealAll=()=>{revealed=drawn.length;phase='done';render()};
+ const revealNext=()=>{clearTimeout(timer);revealed=Math.min(drawn.length,revealed+1);phase=revealed===drawn.length?'done':'reveal';render()};
+ const revealAll=()=>{clearTimeout(timer);revealed=drawn.length;phase='done';render()};
  const render=()=>{
+  const best=drawn.map(rarity).sort((a,b)=>['signature','impact','five','four','three'].indexOf(a)-['signature','impact','five','four','three'].indexOf(b))[0]||'three';
+  const backs=Array.from({length:10},(_,i)=>'<div class="gacha-back" style="--i:'+i+'"><span>BASEBALL</span><b>PLAYER PACK</b></div>').join('');
   const signature=pack==='signature';
   const special=signature?'시그니처':'임팩트';
   const shown=drawn.slice(0,revealed);
@@ -71,21 +73,23 @@ function shop(){
        <p class="gacha-stage-caption">팩을 열어 새로운 선수를 만나보세요.</p>
        <div class="gacha-actions"><button id="drawOne" class="gacha-primary">${prices[pack]}P · 1회 뽑기</button><button id="drawTen">${prices[pack]*10}P · 10회 뽑기</button></div>
       </div>`:`
-      <div class="gacha-stage gacha-stage-${phase}">
+      <div class="gacha-stage gacha-stage-${phase} rarity-${best}">
        <div class="gacha-flash ${phase==='opening'?'active':''}"></div>
-       ${phase==='opening'?'<div class="gacha-pack-art opening"><div class="pack-mark">BASEBALL<br><b>REVEAL</b></div></div><h3>선수팩 개봉!</h3><button id="revealNext" class="gacha-primary">첫 번째 카드 공개</button>':revealMarkup}
+       ${phase==='opening'?(drawn.length===10?'<div class="gacha-flash active"></div><h3>'+(step===0?'10 PACK OPENING':step===1?'PACK OPEN!':'카드를 확인하세요')+'</h3><div class="gacha-ten '+(step>0?'opened':'')+'">'+backs+'</div><button id="revealNext" class="gacha-primary" '+(step<2?'disabled':'')+'>카드 공개</button><button id="skipOpening">연출 건너뛰기</button>':'<div class="gacha-pack-art opening"><div class="pack-mark">BASEBALL<br><b>REVEAL</b></div></div><h3>선수팩 개봉!</h3><button id="revealNext" class="gacha-primary">첫 번째 카드 공개</button>'):revealMarkup}
        }
       </div>`}
     ${message?'<p class="gacha-message" role="status">'+esc(message)+'</p>':''}
     ${phase==='done'?'<div class="gacha-summary"><b>획득 요약</b><p>'+Object.entries(counts).filter(([k,n])=>n>0).map(([k,n])=>k+' '+n+'장').join(' · ')+'</p></div>':''}
     <div class="gacha-dev"><button id="testPoints">테스트 포인트 +50P</button></div>
    </section>`;
-  document.getElementById('gachaSeason').onclick=()=>{pack='season';message='';render()};
-  document.getElementById('gachaSignature').onclick=()=>{pack='signature';message='';render()};
+  document.getElementById('gachaSeason')?.addEventListener('click',()=>{pack='season';message='';render()});
+  document.getElementById('gachaSignature')?.addEventListener('click',()=>{pack='signature';message='';render()});
   document.getElementById('testPoints').onclick=()=>{state.wallet+=50;save();render()};
   document.getElementById('drawOne')?.addEventListener('click',()=>draw(1));
   document.getElementById('drawTen')?.addEventListener('click',()=>draw(10));
   document.getElementById('revealNext')?.addEventListener('click',revealNext);
+  document.getElementById('skipOpening')?.addEventListener('click',()=>{clearTimeout(timer);step=2;render()});
+  if(phase==='opening'&&drawn.length===10&&step<2){clearTimeout(timer);timer=setTimeout(()=>{step++;render()},step===0?900:650)}
   document.getElementById('revealAll')?.addEventListener('click',revealAll);
   document.getElementById('gachaAgain')?.addEventListener('click',()=>{phase='select';drawn=[];revealed=0;render()});
   document.getElementById('gachaRoster')?.addEventListener('click',roster);
