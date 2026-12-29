@@ -149,7 +149,7 @@ def collect_team_rows(page, page_key: str, year: int, team_code: str, team_name:
     for attempt in range(3):
         try:
             # 매 시도마다 독립적인 초기 화면에서 시작해 이전 팀 상태를 버린다.
-            page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
+            page.goto(BASE + PAGES[page_key] + f"?years={year}", wait_until="load", timeout=60000)
             page.select_option('select[name*="ddlSeason"]', str(year))
             page.wait_for_load_state("networkidle", timeout=60000)
             page.wait_for_function(
@@ -190,7 +190,7 @@ def collect_year_page(page, page_key: str, year: int, delay: float) -> list[dict
     teams = []
     for attempt in range(3):
         try:
-            page.goto(BASE + PAGES[page_key], wait_until="load", timeout=60000)
+            page.goto(BASE + PAGES[page_key] + f"?years={year}", wait_until="load", timeout=60000)
             page.select_option('select[name*="ddlSeason"]', str(year))
             page.wait_for_function(
                 """({year, expected}) => {
