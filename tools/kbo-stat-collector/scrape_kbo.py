@@ -192,6 +192,41 @@ def verified_rows(html: str, year: int, code: str, name: str) -> list[dict[str, 
             raise RuntimeError(f"선수 ID 누락: {row.get('선수명')}")
     return rows
 
+def collect_hyundai_from_league(page, year: int, delay: float) -> list[dict[str, Any]]:
+    """Basic2에서 HD 선택지가 없을 때 리그 전체 표의 실제 현대 행만 추출.
+    호출자는 반드시 Basic1과 선수 ID 집합을 정확히 대조해야 한다.
+    """
+    team = page.locator('select[name*="ddlTeam"]')
+    if team.input_value() != "":
+        team.select_option("")
+        page.wait_for_load_state("networkidle", timeout=60000)
+        page.wait_for_timeout(int(delay * 1000))
+    allowed = TEAM_ALIASES.get("HD", {"현대"}) | {"현대"}
+    rows, seen = [], set()
+    html = page.content()
+    total = get_total_pages(html)
+    print(f"      현대 대체 경로: {year} 리그 전체 {total}페이지 검색", flush=True)
+    for n in range(1, total + 1):
+        if n > 1:
+            page.locator(f'a[id*="btnNo{n}"]').first.click(timeout=30000)
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_timeout(int(delay * 1000))
+            html = page.content()
+        part = parse_table(html, year, "HD", "현대")
+        for row in part:
+            actual = row.get("팀명") or row.get("팀")
+            if actual not in allowed:
+                continue
+            pid = row.get("playerId")
+            if not pid or pid in seen:
+                raise RuntimeError(f"리그 전체 현대 선수 ID 누락/중복: {pid}")
+            seen.add(pid)
+            rows.append(row)
+    if not rows:
+        raise RuntimeError("리그 전체 표에서 현대 행을 찾지 못함")
+    return rows
+
+
 def collect_team_rows(page, page_key: str, year: int, team_code: str, team_name: str, delay: float) -> list[dict[str, Any]]:
     last_error = None
     for attempt in range(3):
@@ -205,6 +240,8 @@ def collect_team_rows(page, page_key: str, year: int, team_code: str, team_name:
                 arg=year, timeout=30000)
             available = dict(get_teams(page))
             if team_code not in available:
+                if team_code == "HD" and page_key.endswith("basic2"):
+                    return collect_hyundai_from_league(page, year, delay)
                 raise RuntimeError(f"선택 연도에 없는 구단 코드: {team_code}")
             page.select_option('select[name*="ddlTeam"]', team_code)
             page.wait_for_load_state("networkidle", timeout=60000)
