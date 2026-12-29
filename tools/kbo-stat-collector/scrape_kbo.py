@@ -96,6 +96,20 @@ def get_teams(page) -> list[tuple[str, str]]:
     return teams
 
 
+# 정규시즌 실제 참가 구단 코드 (2000년 이후).
+BASE_TEAMS = {"SS", "OB", "LT", "HT", "HH", "LG", "SK"}
+
+def historical_team_codes(year: int) -> set[str]:
+    if 2000 <= year <= 2007:
+        return BASE_TEAMS | {"HD"}
+    if 2008 <= year <= 2012:
+        return BASE_TEAMS | {"WO"}
+    if 2013 <= year <= 2014:
+        return BASE_TEAMS | {"WO", "NC"}
+    if 2015 <= year <= 2026:
+        return BASE_TEAMS | {"WO", "NC", "KT"}
+    raise ValueError(f"지원하지 않는 시즌: {year}")
+
 def get_total_pages(html: str) -> int:
     soup = BeautifulSoup(html, "html.parser")
     numbers = []
@@ -176,8 +190,15 @@ def collect_year_page(page, page_key: str, year: int, delay: float) -> list[dict
     page.wait_for_load_state("networkidle", timeout=60000)
     page.wait_for_timeout(int(delay * 1000))
     teams = get_teams(page)
-    if not teams:
-        raise RuntimeError(f"{year}년 {page_key}: 팀 목록 없음")
+    expected = historical_team_codes(year)
+    # 사이트가 현재/다른 시즌 구단 목록을 보여주더라도 실제 참가 구단만 사용.
+    teams = [(code, name) for code, name in teams if code in expected]
+    codes = [code for code, _ in teams]
+    if len(codes) != len(set(codes)):
+        raise RuntimeError(f"{year}년 {page_key}: 중복 구단 코드 {codes}")
+    if set(codes) != expected:
+        raise RuntimeError(f"{year}년 {page_key}: 구단 목록 불일치 (기대 {sorted(expected)}, 실제 {sorted(codes)})")
+    print(f"  참가 구단 {len(teams)}개 확인", flush=True)
     all_rows = []
     for code, name in teams:
         rows = collect_team_rows(page, page_key, year, code, name, delay)
