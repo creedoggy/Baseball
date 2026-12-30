@@ -147,8 +147,9 @@ function derby(){
  else if(delta<=.10){label='GOOD';qualityBonus=11;}
  else if(delta<=.17){label='CONTACT';qualityBonus=0;}
  if(label!=='MISS'){
+   const accuracy=Math.max(0,Math.min(100,values(c||{baseStats:[65,65,0,0]})[1]));
    const variation=Math.floor(Math.random()*11)-5;
-   distance=Math.max(45,Math.min(160,Math.round(70+pw*.48+qualityBonus+variation)));
+   distance=Math.max(45,Math.min(160,Math.round(pw*.8+accuracy*.6+qualityBonus+variation)));
  }
  if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?Math.min(205,105+(distance-115)*2):Math.min(125,25+distance*.72),x:400,y:350};score=Math.max(score,distance);if(hr){hits++;resolve(label+' · HOME RUN! · '+distance+'m',1);}else{resolve(label+' · 타구 · '+distance+'m',0);}}
  else resolve(label,0);
