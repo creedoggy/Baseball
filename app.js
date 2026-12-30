@@ -1,6 +1,16 @@
 const key="baseballLabV2";let state={wallet:0,cards:[],selected:null};try{Object.assign(state,JSON.parse(localStorage.getItem(key)||"{}"))}catch{}const v=document.getElementById("view");const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));function save(){localStorage.setItem(key,JSON.stringify(state));document.getElementById("wallet").textContent=state.wallet+" P"}const statNames=['파워','정확','선구','인내'];
-function values(c){return (c.baseStats||[0,0,0,0]).map((v,i)=>v+(c.bonus||0)+(c.stats?.[i]||0))}
-async function roster(){try{const pool=await loadBatterPool();for(const c of state.cards){const base=pool.find(x=>x.cardId===c.cardId);if(!base)continue;const sig=c.type==='시그니처'||(!c.type&&c.grade==='시그니처');c.star=Number(String(base.grade).match(/[345]/)?.[0]||3);if(sig)c.type='시그니처';else{c.type=base.type;c.grade=base.grade}}save()}catch(e){console.warn('Card metadata unavailable',e)}v.innerHTML='<div class="panel"><h2>보유 선수 · '+state.cards.length+'장</h2><p>카드를 선택하면 훈련할 수 있습니다.</p>'+'<div class="roster-grid">'+state.cards.map(c=>{const st=values(c);return '<button data-card="'+esc(c.id)+'">'+renderPlayerCard(c)+'</button>'}).join('')+'</div>'+(state.cards.length?'':'<p>상점에서 선수를 지급받으세요.</p>')+'</div>';v.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{state.selected=b.dataset.card;save();train()})}
+function values(c){const level=Number(c.enhancement??c.level??0)||0;return (c.baseStats||[0,0,0,0]).map((v,i)=>v+(c.bonus||0)+(c.stats?.[i]||0)+level)}
+async function roster(){try{const pool=await loadBatterPool();for(const c of state.cards){const base=pool.find(x=>x.cardId===c.cardId);if(!base)continue;const sig=c.type==='시그니처'||(!c.type&&c.grade==='시그니처');c.star=Number(String(base.grade).match(/[345]/)?.[0]||3);if(sig)c.type='시그니처';else{c.type=base.type;c.grade=base.grade}}save()}catch(e){console.warn('Card metadata unavailable',e)}v.innerHTML='<div class="panel"><h2>보유 선수 · '+state.cards.length+'장</h2><p>카드를 선택하면 훈련할 수 있습니다.</p>'+'<div class="roster-grid">'+state.cards.map(c=>{const st=values(c);return '<button data-card="'+esc(c.id)+'">'+renderPlayerCard(c)+'</button>'}).join('')+'</div>'+(state.cards.length?'':'<p>상점에서 선수를 지급받으세요.</p>')+'</div>';v.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{state.selected=b.dataset.card;save();playerDetail()})}
+function playerDetail(){
+ const c=state.cards.find(x=>x.id===state.selected);
+ if(!c){roster();return}
+ const base=c.baseStats||[0,0,0,0],level=Number(c.enhancement??c.level??0)||0,st=values(c);
+ const meta=[c.team,c.position,c.hand,c.number?('#'+c.number):null].filter(Boolean).map(esc).join(' · ');
+ v.innerHTML='<div class="panel"><button id="detailBack">← 선수단</button><div class="card-preview">'+renderPlayerCard(c)+'</div><h2>'+esc(c.year)+' '+esc(c.name)+'</h2><p>'+esc(c.grade||c.type||'선수 카드')+(meta?' · '+meta:'')+'</p><h3>세부 능력치</h3><div class="player-stat-grid">'+statNames.map((n,i)=>'<div class="player-stat-row"><span>'+n+'</span><strong>'+st[i]+'</strong><small>기본 '+base[i]+' · 카드 보너스 +'+(c.bonus||0)+' · 훈련 +'+(c.stats?.[i]||0)+' · 강화 +'+level+'</small></div>').join('')+'</div><p>OVR <b>'+ (st.reduce((x,y)=>x+y,0)/4).toFixed(1)+'</b> · 강화 +'+level+' / 10</p><div class="detail-actions"><button id="detailTrain">훈련하기</button><button id="detailEnhance">강화하기</button></div></div>';
+ document.getElementById('detailBack').onclick=roster;
+ document.getElementById('detailTrain').onclick=train;
+ document.getElementById('detailEnhance').onclick=()=>{document.getElementById('enhancement-tab').click()};
+}
 function train(){const c=state.cards.find(c=>c.id===state.selected);if(!c){v.innerHTML='<div class="panel"><h2>훈련소</h2><p>선수단에서 카드를 선택하세요.</p></div>';return}c.stats??=[0,0,0,0];c.points??=0;const render=()=>{const st=values(c);v.innerHTML='<div class="panel"><h2>'+esc(c.year)+' '+esc(c.name)+'</h2><p>'+esc(c.grade)+' · OVR '+(st.reduce((a,b)=>a+b,0)/4).toFixed(1)+'</p><p>개인 훈련 포인트 '+c.points+'P</p><p>테스트 훈련: 개인 5P 소모, 선택 능력치 +1</p><button id="grantTraining">테스트 훈련 포인트 +5P</button>'+statNames.map((n,i)=>'<p>'+n+' '+st[i]+' <button data-stat="'+i+'" '+(c.points<5?'disabled':'')+'>훈련 +1</button></p>').join('')+'<button id="backRoster">선수단</button></div>';document.getElementById('grantTraining').onclick=()=>{c.points+=5;save();render()};v.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{if(c.points<5)return;c.points-=5;c.stats[Number(b.dataset.stat)]++;save();render()});document.getElementById('backRoster').onclick=roster};render()}
 async function shop(){
  v.innerHTML='<div class="panel"><h2>선수팩</h2><p>공통 선수 데이터 불러오는 중…</p></div>';
@@ -104,19 +114,19 @@ function drawDerbyArt(g,s){
   if(ball.r>8)path(q=>{q.moveTo(ball.x-ball.r*.55,ball.y-ball.r*.6);q.quadraticCurveTo(ball.x,ball.y,ball.x-ball.r*.5,ball.y+ball.r*.6);},null,'#b95e54',1);
  }
  if(flight){g.shadowColor='#ffdf81';g.shadowBlur=22;ellipse(flight.x,flight.y,7,7,'#fff1bc');g.shadowBlur=0;}
- g.fillStyle='#e8f4ff';g.font='bold 15px system-ui';g.textAlign='left';g.fillText('HOME RUN RACE',18,26);g.fillStyle='#a8c8e4';g.font='11px system-ui';g.fillText('POWER '+power,18,45);g.textAlign='right';g.fillStyle='#ffffffcc';g.font='bold 12px system-ui';g.fillText(String(name),700,25);
+ g.fillStyle='#e8f4ff';g.font='bold 15px system-ui';g.textAlign='left';g.fillText('HOME RUN RACE',18,26);g.fillStyle='#a8c8e4';g.font='11px system-ui';g.fillText('POWER '+power+'  ACC '+(s.accuracy??0),18,45);g.textAlign='right';g.fillStyle='#ffffffcc';g.font='bold 12px system-ui';g.fillText(String(name),700,25);
  g.textAlign='left';
 }
 
 function derby(){
  let timer=0,frame=0,round=0,hits=0,score=0,phase='select',startTime=0,result='',ball=null,flight=null,finished=false,swingAt=-9999;
  let c=state.cards.find(x=>x.id===state.selected)||state.cards[0]||null;
- const power=()=>c?values(c)[0]:65;
+ const power=()=>c?values(c)[0]:65;\n const accuracy=()=>c?values(c)[1]:65;
  function stop(){cancelAnimationFrame(frame);clearTimeout(timer);document.removeEventListener('keydown',key);}
  function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
  function render(){
  cancelAnimationFrame(frame);
- v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
+ v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+' / 정확 '+values(x)[1]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
  const canvas=document.getElementById('derbyCanvas');
  // 고해상도 디스플레이에서는 캔버스 내부 픽셀을 늘려 흐릿한 렌더링을 방지한다.
  const pixelRatio=Math.min(window.devicePixelRatio||1,3);
@@ -131,7 +141,7 @@ function derby(){
  }
 
  function drawScene(g,t){
- drawDerbyArt(g,{t,phase,ball,flight,startTime,power:power(),name:c?.name||'TEST BATTER',swingAt});
+ drawDerbyArt(g,{t,phase,ball,flight,startTime,power:power(),accuracy:accuracy(),name:c?.name||'TEST BATTER',swingAt});
  }
  function loop(ctx){
  if(!document.getElementById('derbyCanvas')||document.getElementById('derbyCanvas').getContext('2d')!==ctx){return;}
@@ -147,9 +157,9 @@ function derby(){
  else if(delta<=.10){label='GOOD';qualityBonus=11;}
  else if(delta<=.17){label='CONTACT';qualityBonus=0;}
  if(label!=='MISS'){
-   const accuracy=Math.max(0,Math.min(100,values(c||{baseStats:[65,65,0,0]})[1]));
+   const acc=Math.max(0,Math.min(100,accuracy()));
    const variation=Math.floor(Math.random()*11)-5;
-   distance=Math.max(45,Math.min(160,Math.round(pw*.8+accuracy*.6+qualityBonus+variation)));
+   distance=Math.max(45,Math.min(160,Math.round(pw*.8+acc*.6+qualityBonus+variation)));
  }
  if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?Math.min(205,105+(distance-115)*2):Math.min(125,25+distance*.72),x:400,y:350};score=Math.max(score,distance);if(hr){hits++;resolve(label+' · HOME RUN! · '+distance+'m',1);}else{resolve(label+' · 타구 · '+distance+'m',0);}}
  else resolve(label,0);
