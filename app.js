@@ -6,7 +6,7 @@ function playerDetail(){
  if(!c){roster();return}
  const base=c.baseStats||[0,0,0,0],level=Number(c.enhancement??c.level??0)||0,st=values(c);
  const meta=[c.team,c.position,c.hand,c.number?('#'+c.number):null].filter(Boolean).map(esc).join(' · ');
- v.innerHTML='<div class="panel"><button id="detailBack">← 선수단</button><div class="card-preview">'+renderPlayerCard(c)+'</div><h2>'+esc(c.year)+' '+esc(c.name)+'</h2><p>'+esc(c.grade||c.type||'선수 카드')+(meta?' · '+meta:'')+'</p><h3>세부 능력치</h3><div class="player-stat-grid">'+statNames.map((n,i)=>'<div class="player-stat-row"><span>'+n+'</span><strong>'+st[i]+'</strong><small>기본 '+base[i]+' · 카드 보너스 +'+(c.bonus||0)+' · 훈련 +'+(c.stats?.[i]||0)+' · 강화 +'+level+'</small></div>').join('')+'</div><p>OVR <b>'+ (st.reduce((x,y)=>x+y,0)/4).toFixed(1)+'</b> · 강화 +'+level+' / 10</p><div class="detail-actions"><button id="detailTrain">훈련하기</button><button id="detailEnhance">강화하기</button></div></div>';
+ v.innerHTML='<style>.player-stat-grid{display:grid;gap:8px}.player-stat-row{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px;border-bottom:1px solid #ffffff22}.player-stat-row small{grid-column:1/-1;opacity:.72}.detail-actions{display:flex;gap:8px}.detail-actions button{flex:1}</style><div class="panel"><button id="detailBack">← 선수단</button><div class="card-preview">'+renderPlayerCard(c)+'</div><h2>'+esc(c.year)+' '+esc(c.name)+'</h2><p>'+esc(c.grade||c.type||'선수 카드')+(meta?' · '+meta:'')+'</p><h3>세부 능력치</h3><div class="player-stat-grid">'+statNames.map((n,i)=>'<div class="player-stat-row"><span>'+n+'</span><strong>'+st[i]+'</strong><small>기본 '+base[i]+' · 카드 보너스 +'+(c.bonus||0)+' · 훈련 +'+(c.stats?.[i]||0)+' · 강화 +'+level+'</small></div>').join('')+'</div><p>OVR <b>'+ (st.reduce((x,y)=>x+y,0)/4).toFixed(1)+'</b> · 강화 +'+level+' / 10</p><div class="detail-actions"><button id="detailTrain">훈련하기</button><button id="detailEnhance">강화하기</button></div></div>';
  document.getElementById('detailBack').onclick=roster;
  document.getElementById('detailTrain').onclick=train;
  document.getElementById('detailEnhance').onclick=()=>{document.getElementById('enhancement-tab').click()};
@@ -121,7 +121,8 @@ function drawDerbyArt(g,s){
 function derby(){
  let timer=0,frame=0,round=0,hits=0,score=0,phase='select',startTime=0,result='',ball=null,flight=null,finished=false,swingAt=-9999;
  let c=state.cards.find(x=>x.id===state.selected)||state.cards[0]||null;
- const power=()=>c?values(c)[0]:65;\n const accuracy=()=>c?values(c)[1]:65;
+ const power=()=>c?values(c)[0]:65;
+ const accuracy=()=>c?values(c)[1]:65;
  function stop(){cancelAnimationFrame(frame);clearTimeout(timer);document.removeEventListener('keydown',key);}
  function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
  function render(){
