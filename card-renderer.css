@@ -119,3 +119,28 @@
 /* Player artwork layers: optional background PNG sits behind transparent foreground PNG. */
 .pcard .pc-player.pc-back{z-index:4;opacity:1;object-fit:cover;object-position:center top}
 .pcard .pc-player.pc-front{z-index:5}
+
+
+/* Larger team crest and player cutout for clearer card artwork */
+.pcard .pc-logo,
+.pcard.season .pc-logo{
+  top:3%;
+  right:3%;
+  width:22%;
+  height:13%;
+}
+.pcard .pc-level,
+.pcard.season .pc-level{
+  top:17%;
+  right:3%;
+  width:20%;
+  height:7.5%;
+}
+.pcard .pc-player,
+.pcard.season img.pc-player{
+  top:27%;
+  height:62%;
+  bottom:auto;
+  object-position:center top;
+}
+.pcard.season .pc-fade{height:22%}
