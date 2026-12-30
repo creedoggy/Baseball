@@ -117,7 +117,14 @@ function derby(){
  function render(){
  cancelAnimationFrame(frame);
  v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
- const canvas=document.getElementById('derbyCanvas'),ctx=canvas.getContext('2d');
+ const canvas=document.getElementById('derbyCanvas');
+ // 고해상도 디스플레이에서는 캔버스 내부 픽셀을 늘려 흐릿한 렌더링을 방지한다.
+ const pixelRatio=Math.min(window.devicePixelRatio||1,3);
+ canvas.width=Math.round(720*pixelRatio);
+ canvas.height=Math.round(420*pixelRatio);
+ const ctx=canvas.getContext('2d');
+ ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+ ctx.imageSmoothingEnabled=true;
  if(phase==='select'){document.getElementById('hrPlayer').onchange=e=>{c=state.cards.find(x=>x.id===e.target.value)||null;stop();render()};document.getElementById('hrStart').onclick=()=>{phase='play';result='준비!';document.addEventListener('keydown',key);render();timer=setTimeout(pitch,800)};drawScene(ctx,0);}
  else if(phase==='end'){document.getElementById('hrRetry').onclick=derby;drawScene(ctx,0);}
  else{document.getElementById('hrSwing').onclick=swing;loop(ctx);}
