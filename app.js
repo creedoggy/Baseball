@@ -116,7 +116,7 @@ function derby(){
  function key(e){if(e.code==='Space'&&!e.repeat&&document.getElementById('derbyCanvas')){e.preventDefault();swing();}}
  function render(){
  cancelAnimationFrame(frame);
- v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
+ v.innerHTML='<div class="panel hr-panel"><h2>HOME RUN RACE</h2><div class="hr-score"><span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span></div><canvas id="derbyCanvas" width="720" height="420" aria-label="홈런 레이스 경기장"></canvas><div class="hr-message" aria-live="polite">'+esc(result||'타자를 선택하고 시작하세요')+'</div>'+(phase==='select'?'<label>타자 선택 <select id="hrPlayer"><option value="">테스트 타자 · 파워 65</option>'+state.cards.map(x=>'<option value="'+esc(x.id)+'" '+(x===c?'selected':'')+'>'+esc(x.year)+' '+esc(x.name)+' · 파워 '+values(x)[0]+'</option>').join('')+'</select></label><p>파워 '+power()+' · 총 10회 타격 · 홈런당 5P (테스트 보상)</p><button id="hrStart">경기 시작</button>':phase==='end'?'<p>'+hits+'홈런 · 최장 '+score+'m · 보상 '+hits*5+'P</p><button id="hrRetry">다시 시작</button>':'<button id="hrSwing">스윙! <small>SPACE / 터치</small></button>')+'</div>';
  const canvas=document.getElementById('derbyCanvas'),ctx=canvas.getContext('2d');
  if(phase==='select'){document.getElementById('hrPlayer').onchange=e=>{c=state.cards.find(x=>x.id===e.target.value)||null;stop();render()};document.getElementById('hrStart').onclick=()=>{phase='play';result='준비!';document.addEventListener('keydown',key);render();timer=setTimeout(pitch,800)};drawScene(ctx,0);}
  else if(phase==='end'){document.getElementById('hrRetry').onclick=derby;drawScene(ctx,0);}
@@ -132,15 +132,21 @@ function derby(){
  if(flight){const p=Math.min(1,(now-flight.start)/900);flight.x=400+(flight.targetX-400)*p;flight.y=350-flight.height*Math.sin(p*Math.PI*.75);if(p>=1)flight=null;}
  drawScene(ctx,now);frame=requestAnimationFrame(()=>loop(ctx));
  }
- function pitch(){if(phase!=='play'||!document.getElementById('derbyCanvas'))return;round++;flight=null;swingAt=-9999;ball={x:360,y:210,r:4,duration:1600+Math.random()*400,swung:false};startTime=performance.now();result='공을 보고 스윙!';const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';}
+ function pitch(){if(phase!=='play'||!document.getElementById('derbyCanvas'))return;round++;flight=null;swingAt=-9999;ball={x:360,y:210,r:4,duration:1600+Math.random()*400,swung:false};startTime=performance.now();result='공을 보고 스윙!';const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span>';}
  function swing(){if(phase!=='play'||!ball||ball.swung)return;const p=(performance.now()-startTime)/ball.duration;ball.swung=true;swingAt=performance.now();const delta=Math.abs(p-.82),pw=Math.max(0,Math.min(100,power()));let label='MISS',distance=0;
- if(delta<=.065){label='PERFECT';const min=Math.round(90+pw*.4),max=Math.max(min,Math.round(95+pw*1.25));distance=min+Math.floor(Math.random()*(max-min+1));}
- else if(delta<=.14){label='GOOD';const min=Math.round(65+pw*.35),max=Math.max(min,Math.round(80+pw*.9));distance=min+Math.floor(Math.random()*(max-min+1));}
- else if(delta<=.23){label='단타';distance=Math.round(15+Math.random()*30);}
- if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?Math.min(240,120+(distance-100)*1.2):Math.min(135,25+distance*.75),x:400,y:350};if(hr){hits++;score=Math.max(score,distance);resolve(label+' · HOME RUN! · '+distance+'m',1);}else{score=Math.max(score,distance);resolve(label+' · '+(label==='단타'?'단타':'외야 타구')+' · '+distance+'m',0);}}
+ // 비거리는 파워와 타이밍으로 결정한다. 파워가 낮은 카드의 비현실적인 초장거리 타구를 방지한다.
+ let qualityBonus=0;
+ if(delta<=.045){label='PERFECT';qualityBonus=22;}
+ else if(delta<=.10){label='GOOD';qualityBonus=11;}
+ else if(delta<=.17){label='CONTACT';qualityBonus=0;}
+ if(label!=='MISS'){
+   const variation=Math.floor(Math.random()*11)-5;
+   distance=Math.max(45,Math.min(160,Math.round(70+pw*.48+qualityBonus+variation)));
+ }
+ if(distance>0){const hr=distance>=120;flight={start:performance.now(),targetX:hr?200+Math.random()*320:300+Math.random()*200,height:hr?Math.min(205,105+(distance-115)*2):Math.min(125,25+distance*.72),x:400,y:350};score=Math.max(score,distance);if(hr){hits++;resolve(label+' · HOME RUN! · '+distance+'m',1);}else{resolve(label+' · 타구 · '+distance+'m',0);}}
  else resolve(label,0);
  }
- function resolve(label,hr){result=label;const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>비거리 <b>'+score+'m</b></span>';timer=setTimeout(()=>{if(phase!=='play')return;if(round>=10){phase='end';if(!finished){finished=true;state.wallet+=hits*5;save();}stop();render();}else pitch();},1100);}
+ function resolve(label,hr){result=label;const msg=v.querySelector('.hr-message');if(msg)msg.textContent=result;const board=v.querySelector('.hr-score');if(board)board.innerHTML='<span>홈런 <b>'+hits+'</b></span><span>타격 '+round+' / 10</span><span>최장 비거리 <b>'+score+'m</b></span>';timer=setTimeout(()=>{if(phase!=='play')return;if(round>=10){phase='end';if(!finished){finished=true;state.wallet+=hits*5;save();}stop();render();}else pitch();},1100);}
  stop();render();
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>({roster,train,shop,derby}[b.dataset.tab])());save();if(new URLSearchParams(location.search).get('tab')==='shop'){document.querySelector('[data-tab="shop"]')?.classList.add('active');setTimeout(()=>shop(),0);}else roster();
